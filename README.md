@@ -5,8 +5,9 @@ Everyone writes a phrase, the next person draws it, the next person captions
 that drawing without seeing the original phrase, and so on. At the end the
 group looks through how each phrase mutated along the way.
 
-This document is the overall design. Nothing is built yet, and the sections
-marked **Open** are undecided.
+This document is the overall design. Nothing is built yet. It describes the
+first version (the MVP); things deliberately left for afterwards are listed
+under [Later](#later).
 
 ## Phases
 
@@ -16,7 +17,7 @@ A game moves through four phases, always forwards.
 stateDiagram-v2
     direction LR
     [*] --> OuterLobby
-    OuterLobby --> InnerLobby: create game / enter code
+    OuterLobby --> InnerLobby: create game
     InnerLobby --> Gameplay: start
     Gameplay --> ShowAndTell: last round submitted
     ShowAndTell --> [*]
@@ -24,26 +25,23 @@ stateDiagram-v2
 
 ### 1. Outer lobby
 
-The landing page at `/`. It is the only screen that isn't tied to a game.
+The landing page at `/`. It is the only screen that isn't tied to a game, and
+it has one button: **Create a game**. That makes a new game and takes the
+player to its inner lobby.
 
-- **Create a game** makes a new game with a fresh game code and takes the
-  player to its inner lobby.
-- **Enter a game code** takes the player to that game. An unknown code shows
-  an error and stays on this screen.
-
-Game codes are short and easy to read aloud: four letters, avoiding ones that
-sound alike. A game's URL is `/g/CODE`, so sharing the link works as well as
-reading out the code.
+Each game has a long, random ID that can't practically be guessed, and lives
+at `/g/GAME_ID`. Players invite each other by sharing that link; knowing the
+link is what lets someone in.
 
 ### 2. Inner lobby
 
-The waiting room for one game, at `/g/CODE`.
+The waiting room for one game, at `/g/GAME_ID`.
 
 - A new arrival picks a name. Names are unique within a game.
 - Everyone sees the list of players who have joined, updating live.
-- Any player can press **Start** once there are at least three players.
-  Starting fixes the player list and the seating order for the rest of the
-  game.
+- The player who created the game is its **admin**. Only the admin can press
+  **Start**, and only once there are at least three players. Starting fixes
+  the player list and the seating order for the rest of the game.
 
 Someone who opens the link after the game has started can't join. They are
 told the game is in progress.
@@ -62,7 +60,19 @@ between captions and drawings. With N players there are N stacks and N rounds.
   done see a waiting screen showing who is still working.
 
 By the end every player has contributed once to every stack, and no one has
-seen more than one entry of any stack but their own.
+seen more than one entry of any stack but their own. With an even number of
+players each stack ends on a drawing, which is fine.
+
+A round waits for everyone. If a player leaves mid-game, the game is stuck
+until they come back.
+
+#### Drawing
+
+- Each player is given two pen colours for the whole game, taken from a
+  randomly chosen complementary palette.
+- There is no eraser and no undo.
+- A drawing is stored as its list of strokes, not as an image, so it stays
+  small and sharp at any size.
 
 ### 4. Show and tell
 
@@ -72,7 +82,7 @@ The group reviews the stacks together. Every screen shows the same thing.
   a time, with the name of whoever made each entry.
 - The player who started a stack controls the reveal for it: next entry, then
   on to the next stack.
-- After the last stack, everything stays browsable at the same URL.
+- After the last stack the game is over and stays on a final screen.
 
 ## Architecture
 
@@ -81,7 +91,7 @@ The game is a single-page app talking to Cloudflare Workers.
 | Part | Role |
 |---|---|
 | SPA (TypeScript) | Renders whatever view the server last sent; sends player actions |
-| Worker | Serves the SPA, creates games, routes `/g/CODE` connections to the right game |
+| Worker | Serves the SPA, creates games, routes `/g/GAME_ID` connections to the right game |
 | Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
 
 Because one Durable Object owns each game and handles one message at a time,
@@ -105,24 +115,26 @@ last message, and makes reconnecting the same as connecting.
 
 There are no accounts. On first joining a game the browser generates a random
 player ID and keeps it in local storage. Reconnecting with the same ID resumes
-the same seat, so a refresh or a dropped connection loses nothing.
+the same seat, so a refresh or a dropped connection loses nothing. The admin
+is simply the player ID that created the game.
 
 ### Storage
 
 Game state lives in the Durable Object's built-in storage: players, seating
-order, phase, round, stacks and the show-and-tell position. Games are deleted
-some time after they finish.
+order, admin, phase, round, stacks and the show-and-tell position. Games are
+kept forever for now.
 
-## Open
+## Later
 
-- **Drawing format:** store drawings as a list of strokes (small, sharp at any
-  size, can be replayed) or as a flattened image (simpler to display).
-- **Drawing tools:** one pen only, or colours, widths, eraser and undo.
-- **Absent players:** a player who leaves mid-game blocks every round. Options
-  are to wait, to let the group skip them, or to add a round timer.
-- **Even player counts:** with an even N each stack ends on a drawing, so the
-  final reveal has no closing caption. Either accept that or drop a round.
-- **Host:** whether the game's creator gets special powers (start, kick,
-  control the whole show and tell) or all players are equal.
-- **Play again:** whether show and tell offers a rematch with the same group.
-- **Retention:** how long finished games are kept.
+Left out of the MVP on purpose:
+
+- **Short game codes:** a code that is easy to read aloud, entered on the
+  outer lobby. A code is a temporary alias for a game ID, not the ID itself:
+  it works while the game is gathering players and is then reclaimed for
+  reuse.
+- **Archive:** a fifth phase after show and tell, where a finished game can
+  be browsed freely by anyone with the link.
+- **Absent players:** letting the group skip someone who has left, or a round
+  timer.
+- **Play again:** a rematch with the same group.
+- **Retention:** deleting old games.
