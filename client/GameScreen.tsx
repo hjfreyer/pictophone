@@ -1,0 +1,238 @@
+import { useState } from "react";
+import type { Action } from "../shared/game";
+import type { View } from "../shared/view";
+import { Drawing } from "./Drawing";
+import { DrawingPad } from "./DrawingPad";
+import { useGame } from "./useGame";
+
+type Send = (action: Action) => void;
+
+export function GameScreen({ gameId }: { gameId: string }) {
+  const { view, error, connected, send } = useGame(gameId);
+  return (
+    <>
+      {!connected && view && <p className="banner">Reconnecting…</p>}
+      {error && <div className="error">{error}</div>}
+      {view ? <Phase view={view} send={send} /> : <p className="muted">Connecting…</p>}
+    </>
+  );
+}
+
+function Phase({ view, send }: { view: View; send: Send }) {
+  switch (view.phase) {
+    case "missing":
+      return (
+        <div className="card">
+          <p>There's no game at this link.</p>
+          <p>
+            <a href="/">Start a new one</a>
+          </p>
+        </div>
+      );
+    case "closed":
+      return (
+        <div className="card">
+          <p>This game has already started, so you can't join it.</p>
+          <p>
+            <a href="/">Start a new one</a>
+          </p>
+        </div>
+      );
+    case "lobby":
+      return <Lobby view={view} send={send} />;
+    case "play":
+      return <Play view={view} send={send} />;
+    case "show":
+      return <Show view={view} send={send} />;
+    case "done":
+      return (
+        <div className="card">
+          <h2>That's everything!</h2>
+          <p className="muted">Thanks for playing.</p>
+          <p>
+            <a href="/">Start a new game</a>
+          </p>
+        </div>
+      );
+  }
+}
+
+function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: Send }) {
+  const [name, setName] = useState("");
+  const [copied, setCopied] = useState(false);
+  const enough = view.players.length >= view.minPlayers;
+
+  return (
+    <>
+      <div className="card">
+        <p>Send this link to everyone playing:</p>
+        <div className="share">
+          <input type="text" readOnly value={location.href} onFocus={(e) => e.target.select()} />
+          <button
+            className="secondary"
+            onClick={() => {
+              navigator.clipboard.writeText(location.href).then(() => setCopied(true));
+            }}
+          >
+            {copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+      </div>
+
+      {view.you === null && (
+        <div className="card">
+          <form
+            className="row"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send({ type: "join", name });
+            }}
+          >
+            <input
+              type="text"
+              placeholder="Your name"
+              aria-label="Your name"
+              value={name}
+              maxLength={24}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+            />
+            <button disabled={!name.trim()}>Join</button>
+          </form>
+        </div>
+      )}
+
+      <div className="card">
+        <h2 style={{ marginTop: 0 }}>Players</h2>
+        {view.players.length === 0 ? (
+          <p className="muted">Nobody yet.</p>
+        ) : (
+          <ul className="players">
+            {view.players.map((player, i) => (
+              <li key={player}>
+                {player}
+                {i === view.you && <span className="tag">you</span>}
+                {i === view.adminSeat && <span className="tag">host</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        {view.isAdmin ? (
+          <div className="actions">
+            <button disabled={!enough || view.you === null} onClick={() => send({ type: "start" })}>
+              Start the game
+            </button>
+            {!enough && <span className="muted">Needs at least {view.minPlayers} players.</span>}
+          </div>
+        ) : (
+          view.you !== null && <p className="muted">Waiting for the host to start the game.</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Play({ view, send }: { view: Extract<View, { phase: "play" }>; send: Send }) {
+  const { task } = view;
+  return (
+    <>
+      <p className="muted">
+        Round {view.round + 1} of {view.rounds}
+      </p>
+      {task === null ? (
+        <div className="card">
+          <p>Done! Waiting for {listNames(view.waitingOn)}.</p>
+        </div>
+      ) : task.kind === "drawing" ? (
+        <div className="card" key={view.round}>
+          <p className="muted">Draw this:</p>
+          <p className="prompt">{task.prompt}</p>
+          <DrawingPad colors={view.colors} onSubmit={(strokes) => send({ type: "drawing", strokes })} />
+        </div>
+      ) : (
+        <div className="card" key={view.round}>
+          {task.prompt === null ? (
+            <p>Write a phrase for someone else to draw.</p>
+          ) : (
+            <>
+              <p>What is this?</p>
+              <Drawing strokes={task.prompt} />
+            </>
+          )}
+          <CaptionForm onSubmit={(text) => send({ type: "caption", text })} />
+        </div>
+      )}
+    </>
+  );
+}
+
+function CaptionForm({ onSubmit }: { onSubmit: (text: string) => void }) {
+  const [text, setText] = useState("");
+  const [submitted, setSubmitted] = useState(false);
+  return (
+    <form
+      className="row"
+      style={{ marginTop: 12 }}
+      onSubmit={(e) => {
+        e.preventDefault();
+        setSubmitted(true);
+        onSubmit(text);
+      }}
+    >
+      <input
+        type="text"
+        aria-label="Caption"
+        value={text}
+        maxLength={140}
+        autoFocus
+        onChange={(e) => {
+          setText(e.target.value);
+          setSubmitted(false);
+        }}
+      />
+      <button disabled={!text.trim() || submitted}>Done</button>
+    </form>
+  );
+}
+
+function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Send }) {
+  const last = view.stack + 1 === view.stacks;
+  return (
+    <>
+      <p className="muted">
+        Stack {view.stack + 1} of {view.stacks}
+      </p>
+      <h2>{view.owner}'s stack</h2>
+      {view.entries.map((entry, i) => (
+        <div className="card entry" key={i}>
+          <div className="by">
+            {entry.kind === "caption" ? (i === 0 ? "Started by" : "Captioned by") : "Drawn by"} {entry.author}
+          </div>
+          {entry.kind === "caption" ? (
+            <div className="caption">{entry.text}</div>
+          ) : (
+            <Drawing strokes={entry.strokes} />
+          )}
+        </div>
+      ))}
+      <div className="actions">
+        {view.canAdvance ? (
+          <button onClick={() => send({ type: "next" })}>{nextLabel(view, last)}</button>
+        ) : (
+          <span className="muted">{view.owner} is showing their stack.</span>
+        )}
+      </div>
+    </>
+  );
+}
+
+function nextLabel(view: Extract<View, { phase: "show" }>, last: boolean): string {
+  // There is one entry per player, so a stack is fully revealed at view.stacks entries.
+  if (view.entries.length < view.stacks) return "Reveal next";
+  return last ? "Finish" : "Next stack";
+}
+
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names.join("");
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
