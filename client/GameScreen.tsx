@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
 import type { View } from "../shared/view";
 import { Drawing } from "./Drawing";
@@ -197,6 +197,16 @@ function CaptionForm({ onSubmit }: { onSubmit: (text: string) => void }) {
 
 function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Send }) {
   const last = view.stack + 1 === view.stacks;
+  const newest = useRef<HTMLDivElement>(null);
+  // Every player's screen follows the reveal: bring each newly revealed entry
+  // (and the button below it) into view, and start each new stack at the top.
+  useEffect(() => {
+    if (view.entries.length <= 1) {
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    } else {
+      newest.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  }, [view.stack, view.entries.length]);
   return (
     <>
       <p className="muted">
@@ -204,7 +214,7 @@ function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Se
       </p>
       <h2>{view.owner}'s stack</h2>
       {view.entries.map((entry, i) => (
-        <div className="card entry" key={i}>
+        <div className="card entry" key={i} ref={i === view.entries.length - 1 ? newest : undefined}>
           <div className="by">
             {entry.kind === "caption" ? (i === 0 ? "Started by" : "Captioned by") : "Drawn by"} {entry.author}
           </div>
