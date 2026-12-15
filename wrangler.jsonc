@@ -17,5 +17,15 @@
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   "workers_dev": true,
-  "preview_urls": false
+  // Pull requests deploy as Previews (`wrangler preview`), each at
+  // https://<branch>-pictophone.<subdomain>.workers.dev.
+  "preview_urls": true,
+  "previews": {
+    // Bindings aren't inherited by Previews. With no script_name, this binds
+    // the Preview's own GameRoom class, so each Preview has its own games and
+    // never touches production's.
+    "durable_objects": {
+      "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+    }
+  }
 }

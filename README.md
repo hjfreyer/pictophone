@@ -140,6 +140,9 @@ the SPA routes from there. Requests under `/api/` always go to the Worker.
 Wrangler runs that build before `dev` and `deploy`.
 
 Pushes to `main` deploy automatically through Cloudflare Workers Builds.
+Other branches deploy as Previews at
+`https://<branch>-pictophone.<subdomain>.workers.dev`, each with its own
+Durable Objects, so playing a preview never touches production games.
 Deploying from a Claude Code cloud session doesn't work: its proxy replaces
 the credentials Wrangler uses to upload static assets.
 
