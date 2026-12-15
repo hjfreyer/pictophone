@@ -3,13 +3,29 @@
   "name": "pictophone",
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-01",
-  // The client is bundled into build/client.txt and served by the Worker
-  // itself, along with client/index.html.
+  // The client is built into build/public and served as static assets.
   "build": { "command": "npm run build:client", "watch_dir": ["client", "shared"] },
+  "assets": {
+    "directory": "./build/public",
+    // Pages such as /g/GAME_ID get index.html, and the SPA routes from there.
+    "not_found_handling": "single-page-application",
+    // The API always reaches the Worker, even for navigations.
+    "run_worker_first": ["/api/*"]
+  },
   "durable_objects": {
     "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
   "workers_dev": true,
-  "preview_urls": false
+  // Pull requests deploy as Previews (`wrangler preview`), each at
+  // https://<branch>-pictophone.<subdomain>.workers.dev.
+  "preview_urls": true,
+  "previews": {
+    // Bindings aren't inherited by Previews. With no script_name, this binds
+    // the Preview's own GameRoom class, so each Preview has its own games and
+    // never touches production's.
+    "durable_objects": {
+      "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+    }
+  }
 }

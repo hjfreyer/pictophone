@@ -1,5 +1,3 @@
-import clientJs from "../build/client.txt";
-import page from "../client/index.html";
 import { type GameRoom, isPlayerId } from "./room";
 
 export { GameRoom } from "./room";
@@ -19,7 +17,6 @@ function newGameId(): string {
 
 const GAME_ID = "[A-Za-z0-9_-]{22}";
 const SOCKET_PATH = new RegExp(`^/api/games/(${GAME_ID})/ws$`);
-const PAGE_PATH = new RegExp(`^/(g/${GAME_ID})?$`);
 
 export default {
   async fetch(request, env): Promise<Response> {
@@ -36,19 +33,6 @@ export default {
 
     const socket = url.pathname.match(SOCKET_PATH);
     if (socket) return env.GAMES.get(env.GAMES.idFromName(socket[1])).fetch(request);
-
-    if (url.pathname === "/client.js") {
-      return new Response(clientJs, {
-        headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-cache" },
-      });
-    }
-
-    // The SPA handles routing within these pages.
-    if (PAGE_PATH.test(url.pathname)) {
-      return new Response(page, {
-        headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-cache" },
-      });
-    }
 
     return new Response("Not found", { status: 404 });
   },

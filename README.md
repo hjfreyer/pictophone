@@ -134,16 +134,24 @@ under one `meta` key. Games are kept forever for now.
 | `worker/` | The Worker (routing, game creation) and `GameRoom`, the Durable Object for one game |
 | `client/` | The React SPA |
 
-The client is bundled with esbuild into `build/client.txt`, which the Worker
-imports as a string and serves at `/client.js`, alongside
-`client/index.html`. Wrangler runs that build before `dev` and `deploy`.
+The client is bundled with esbuild into `build/public`, which Cloudflare
+serves as static assets; any path that isn't a file gets `index.html`, and
+the SPA routes from there. Requests under `/api/` always go to the Worker.
+Wrangler runs that build before `dev` and `deploy`.
+
+Pushes to `main` deploy automatically through Cloudflare Workers Builds.
+Other branches deploy as Previews at
+`https://<branch>-pictophone.<subdomain>.workers.dev`, each with its own
+Durable Objects, so playing a preview never touches production games.
+Deploying from a Claude Code cloud session doesn't work: its proxy replaces
+the credentials Wrangler uses to upload static assets.
 
 ```sh
 npm install
 npm run dev        # http://localhost:8787, with local Durable Object storage
 npm test           # unit tests for the game rules
 npm run typecheck
-npm run deploy     # needs Cloudflare credentials
+npm run deploy     # needs Cloudflare credentials; main deploys automatically
 ```
 
 
