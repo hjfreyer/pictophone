@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build:client": "esbuild client/main.tsx --bundle --minify --format=esm --jsx=automatic --target=es2022 --outfile=build/client.txt",
+    "build:client": "esbuild client/main.tsx --bundle --minify --format=esm --jsx=automatic --target=es2022 --outfile=build/public/client.js && cp client/index.html build/public/index.html",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy",
     "test": "vitest run",
