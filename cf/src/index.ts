@@ -1,4 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
+// Bundled into the Worker as a string by Wrangler's default text-module rule.
+import page from "./index.html";
 
 interface Env {
   COUNTER: DurableObjectNamespace<Counter>;
@@ -58,6 +60,9 @@ export default {
     if (url.pathname === "/ws") {
       const name = url.searchParams.get("room") ?? "global";
       return env.COUNTER.get(env.COUNTER.idFromName(name)).fetch(request);
+    }
+    if (url.pathname === "/") {
+      return new Response(page, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
     return new Response("Not found", { status: 404 });
   },
