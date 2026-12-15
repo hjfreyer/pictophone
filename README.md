@@ -5,9 +5,9 @@ Everyone writes a phrase, the next person draws it, the next person captions
 that drawing without seeing the original phrase, and so on. At the end the
 group looks through how each phrase mutated along the way.
 
-This document is the overall design. Nothing is built yet. It describes the
-first version (the MVP); things deliberately left for afterwards are listed
-under [Later](#later).
+This document is the overall design of the first version (the MVP), which is
+built. Things deliberately left for afterwards are listed under
+[Later](#later). To run it, see [Development](#development).
 
 ## Phases
 
@@ -121,8 +121,31 @@ is simply the player ID that created the game.
 ### Storage
 
 Game state lives in the Durable Object's built-in storage: players, seating
-order, admin, phase, round, stacks and the show-and-tell position. Games are
-kept forever for now.
+order, admin, phase, round, stacks and the show-and-tell position. Each entry
+is stored under its own key, since drawings can be large, and everything else
+under one `meta` key. Games are kept forever for now.
+
+## Development
+
+| Path | What's there |
+|---|---|
+| `shared/game.ts` | The rules, as pure functions: `apply(game, player, action)` returns the next state or throws |
+| `shared/view.ts` | `viewFor(game, player)`: what each player's screen shows |
+| `worker/` | The Worker (routing, game creation) and `GameRoom`, the Durable Object for one game |
+| `client/` | The React SPA |
+
+The client is bundled with esbuild into `build/client.txt`, which the Worker
+imports as a string and serves at `/client.js`, alongside
+`client/index.html`. Wrangler runs that build before `dev` and `deploy`.
+
+```sh
+npm install
+npm run dev        # http://localhost:8787, with local Durable Object storage
+npm test           # unit tests for the game rules
+npm run typecheck
+npm run deploy     # needs Cloudflare credentials
+```
+
 
 ## Later
 

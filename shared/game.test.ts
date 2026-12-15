@@ -1,0 +1,216 @@
+import { describe, expect, it } from "vitest";
+import {
+  type Action,
+  type Game,
+  GameError,
+  type Stroke,
+  apply,
+  kindForRound,
+  newGame,
+  parseAction,
+  stackFor,
+} from "./game";
+import { viewFor } from "./view";
+
+/** Deterministic, but different on every call, so players get different palettes. */
+let seed = 0;
+const random = () => (seed = (seed + 0.37) % 1);
+
+function act(game: Game, playerId: string, action: Action): Game {
+  return apply(game, playerId, action, random).game;
+}
+
+/** A started game with the given player IDs; the first is the admin. Names are upper-cased IDs. */
+function started(...ids: string[]): Game {
+  let game = newGame(ids[0]);
+  for (const id of ids) game = act(game, id, { type: "join", name: id.toUpperCase() });
+  return act(game, ids[0], { type: "start" });
+}
+
+function strokesFor(game: Game, playerId: string): Stroke[] {
+  const color = game.players.find((p) => p.id === playerId)!.colors[0];
+  return [{ color, points: [0, 0, 500, 500] }];
+}
+
+/** Everyone submits for the current round. */
+function playRound(game: Game): Game {
+  const kind = kindForRound(game.round);
+  for (const p of game.players) {
+    game =
+      kind === "caption"
+        ? act(game, p.id, { type: "caption", text: `${p.name} round ${game.round}` })
+        : act(game, p.id, { type: "drawing", strokes: strokesFor(game, p.id) });
+  }
+  return game;
+}
+
+describe("lobby", () => {
+  it("lets players join with unique names", () => {
+    let game = newGame("alice");
+    game = act(game, "alice", { type: "join", name: "  Alice  " });
+    game = act(game, "bob", { type: "join", name: "Bob" });
+    expect(game.players.map((p) => p.name)).toEqual(["Alice", "Bob"]);
+    expect(() => act(game, "carol", { type: "join", name: "alice" })).toThrow(GameError);
+    expect(() => act(game, "bob", { type: "join", name: "Robert" })).toThrow(GameError);
+    expect(() => act(game, "carol", { type: "join", name: "   " })).toThrow(GameError);
+  });
+
+  it("gives each player two different pen colours", () => {
+    const game = act(newGame("a"), "a", { type: "join", name: "A" });
+    const [one, two] = game.players[0].colors;
+    expect(one).toMatch(/^#[0-9a-f]{6}$/);
+    expect(two).toMatch(/^#[0-9a-f]{6}$/);
+    expect(one).not.toEqual(two);
+  });
+
+  it("only lets the admin start, with at least three players", () => {
+    let game = newGame("a");
+    game = act(game, "a", { type: "join", name: "A" });
+    game = act(game, "b", { type: "join", name: "B" });
+    expect(() => act(game, "a", { type: "start" })).toThrow(/at least 3/);
+    game = act(game, "c", { type: "join", name: "C" });
+    expect(() => act(game, "b", { type: "start" })).toThrow(/creator/);
+    game = act(game, "a", { type: "start" });
+    expect(game.phase).toBe("play");
+    expect(() => act(game, "d", { type: "join", name: "D" })).toThrow(/started/);
+  });
+
+  it("requires the admin to have joined before starting", () => {
+    let game = newGame("admin");
+    for (const id of ["a", "b", "c"]) game = act(game, id, { type: "join", name: id });
+    expect(() => act(game, "admin", { type: "start" })).toThrow(/Join/);
+  });
+});
+
+describe("gameplay", () => {
+  it("passes each stack one seat along per round", () => {
+    expect([0, 1, 2].map((seat) => stackFor(3, seat, 0))).toEqual([0, 1, 2]);
+    expect([0, 1, 2].map((seat) => stackFor(3, seat, 1))).toEqual([2, 0, 1]);
+    expect([0, 1, 2].map((seat) => stackFor(3, seat, 2))).toEqual([1, 2, 0]);
+  });
+
+  it("plays one round per player, then moves to show and tell", () => {
+    let game = started("a", "b", "c", "d");
+    for (let round = 0; round < 4; round++) {
+      expect(game.phase).toBe("play");
+      expect(game.round).toBe(round);
+      game = playRound(game);
+    }
+    expect(game.phase).toBe("show");
+    // Every player contributed once to every stack.
+    for (const stack of game.stacks) {
+      expect(stack.map((e) => e.kind)).toEqual(["caption", "drawing", "caption", "drawing"]);
+      expect(new Set(stack.map((e) => e.author)).size).toBe(4);
+    }
+  });
+
+  it("starts each stack with its owner's caption", () => {
+    const game = playRound(started("a", "b", "c"));
+    game.stacks.forEach((stack, i) => expect(stack[0].author).toBe(i));
+  });
+
+  it("waits for everyone before moving on", () => {
+    let game = started("a", "b", "c");
+    game = act(game, "a", { type: "caption", text: "hi" });
+    game = act(game, "b", { type: "caption", text: "hi" });
+    expect(game.round).toBe(0);
+    expect(() => act(game, "a", { type: "caption", text: "again" })).toThrow(/already/);
+    game = act(game, "c", { type: "caption", text: "hi" });
+    expect(game.round).toBe(1);
+  });
+
+  it("rejects the wrong kind of entry and pens that aren't yours", () => {
+    let game = started("a", "b", "c");
+    expect(() => act(game, "a", { type: "drawing", strokes: strokesFor(game, "a") })).toThrow(
+      /caption/,
+    );
+    game = playRound(game);
+    expect(() => act(game, "a", { type: "caption", text: "x" })).toThrow(/drawing/);
+    expect(() => act(game, "a", { type: "drawing", strokes: strokesFor(game, "b") })).toThrow(
+      /pens/,
+    );
+    expect(() =>
+      act(game, "a", { type: "drawing", strokes: [{ color: game.players[0].colors[0], points: [0, 1001] }] }),
+    ).toThrow(/Malformed/);
+    expect(() => act(game, "a", { type: "drawing", strokes: [] })).toThrow(/Draw/);
+  });
+
+  it("reports which entry was added", () => {
+    let game = started("a", "b", "c");
+    game = playRound(game);
+    const result = apply(game, "a", { type: "drawing", strokes: strokesFor(game, "a") }, random);
+    expect(result.added).toEqual({ stack: 2, index: 1 });
+  });
+
+  it("rejects entries from people outside the game", () => {
+    const game = started("a", "b", "c");
+    expect(() => act(game, "z", { type: "caption", text: "hi" })).toThrow(/aren't in/);
+  });
+});
+
+describe("show and tell", () => {
+  function finished(): Game {
+    let game = started("a", "b", "c");
+    for (let i = 0; i < 3; i++) game = playRound(game);
+    return game;
+  }
+
+  it("reveals each stack one entry at a time, controlled by its owner", () => {
+    let game = finished();
+    expect(() => act(game, "b", { type: "next" })).toThrow(/controls/);
+    const seen: [number, number][] = [[game.reveal.stack, game.reveal.entry]];
+    for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c"]) {
+      game = act(game, owner, { type: "next" });
+      seen.push([game.reveal.stack, game.reveal.entry]);
+    }
+    expect(seen).toEqual([
+      [0, 0], [0, 1], [0, 2],
+      [1, 0], [1, 1], [1, 2],
+      [2, 0], [2, 1], [2, 2],
+    ]);
+    game = act(game, "c", { type: "next" });
+    expect(game.phase).toBe("done");
+  });
+});
+
+describe("views", () => {
+  it("shows a player only the entry they are responding to", () => {
+    let game = started("a", "b", "c");
+    game = playRound(game);
+    game = act(game, "a", { type: "drawing", strokes: strokesFor(game, "a") });
+    // Round 1: seat 1 ("b") has stack 0, whose only entry is a's caption.
+    expect(viewFor(game, "b")).toMatchObject({
+      phase: "play",
+      round: 1,
+      task: { kind: "drawing", prompt: "A round 0" },
+      waitingOn: ["B", "C"],
+    });
+    expect(viewFor(game, "a")).toMatchObject({ phase: "play", task: null });
+  });
+
+  it("never sends player IDs", () => {
+    let game = started("secret-a", "secret-b", "secret-c");
+    const views = [viewFor(game, "secret-a"), viewFor(newGame("secret-a"), "x")];
+    for (let i = 0; i < 3; i++) game = playRound(game);
+    views.push(viewFor(game, "secret-b"));
+    for (const view of views) expect(JSON.stringify(view)).not.toMatch(/secret-/);
+  });
+
+  it("closes the game to people who didn't join before the start", () => {
+    expect(viewFor(started("a", "b", "c"), "z")).toEqual({ phase: "closed" });
+    expect(viewFor(null, "z")).toEqual({ phase: "missing" });
+  });
+});
+
+describe("parseAction", () => {
+  it("accepts well-formed actions and rejects others", () => {
+    expect(parseAction({ type: "next", extra: 1 })).toEqual({ type: "next" });
+    expect(parseAction({ type: "caption", text: "x" })).toEqual({ type: "caption", text: "x" });
+    expect(() => parseAction({ type: "caption" })).toThrow(GameError);
+    expect(() => parseAction({ type: "drawing", strokes: [{ color: "#000", points: ["1"] }] })).toThrow(
+      GameError,
+    );
+    expect(() => parseAction(null)).toThrow(GameError);
+    expect(() => parseAction({ type: "nope" })).toThrow(GameError);
+  });
+});

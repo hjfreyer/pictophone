@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pictophone",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-11-01",
+  // The client is bundled into build/client.txt and served by the Worker
+  // itself, along with client/index.html.
+  "build": { "command": "npm run build:client", "watch_dir": ["client", "shared"] },
+  "durable_objects": {
+    "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "workers_dev": true,
+  "preview_urls": false
+}
