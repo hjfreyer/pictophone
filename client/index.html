@@ -89,6 +89,9 @@
       margin: 8px auto;
     }
     .debug-draw canvas.drawing { width: 100%; }
+    /* A drawing round has no card, so the canvas can be wider. Leave room
+       for the prompt above and the pens below (about 150px). */
+    .drawing-round canvas.drawing { width: min(100%, (100dvh - 150px) * 3 / 4); }
     .pens { display: flex; gap: 10px; }
     .pen {
       width: 44px; height: 44px; padding: 0;

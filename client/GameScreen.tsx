@@ -134,12 +134,12 @@ function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: 
 
 function Play({ view, send }: { view: Extract<View, { phase: "play" }>; send: Send }) {
   const { task } = view;
-  const drawingCard = useRef<HTMLDivElement>(null);
+  const drawingRound = useRef<HTMLDivElement>(null);
   const drawing = task?.kind === "drawing";
   // The canvas is sized to fit the screen with the prompt above it and the
   // pens below, but not the page header too: scroll the header away.
   useEffect(() => {
-    if (drawing) drawingCard.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    if (drawing) drawingRound.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [view.round, drawing]);
   return (
     <>
@@ -151,7 +151,8 @@ function Play({ view, send }: { view: Extract<View, { phase: "play" }>; send: Se
           <p>Done! Waiting for {listNames(view.waitingOn)}.</p>
         </div>
       ) : task.kind === "drawing" ? (
-        <div className="card" key={view.round} ref={drawingCard}>
+        // No card around this one: its padding would come out of the canvas.
+        <div className="drawing-round" key={view.round} ref={drawingRound}>
           <p className="muted">Draw this:</p>
           <p className="prompt">{task.prompt}</p>
           <DrawingPad colors={view.colors} onSubmit={(strokes) => send({ type: "drawing", strokes })} />
