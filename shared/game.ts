@@ -5,15 +5,19 @@ export const MIN_PLAYERS = 3;
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_CAPTION_LENGTH = 140;
-/** Drawings use integer coordinates on a square canvas this many units wide. */
-export const CANVAS_SIZE = 1000;
+/**
+ * Drawings use integer coordinates on a portrait canvas this many units wide
+ * and tall: 3:4, which fits a phone held upright.
+ */
+export const CANVAS_WIDTH = 750;
+export const CANVAS_HEIGHT = 1000;
 export const MAX_DRAWING_POINTS = 8000;
 
 export type Phase = "lobby" | "play" | "show" | "done";
 
 export type Stroke = {
   color: string;
-  /** Flat list of x, y pairs, each in 0..CANVAS_SIZE. */
+  /** Flat list of x, y pairs, x in 0..CANVAS_WIDTH and y in 0..CANVAS_HEIGHT. */
   points: number[];
 };
 
@@ -208,9 +212,10 @@ function checkStrokes(strokes: Stroke[], colors: [string, string] | null): Strok
     if (stroke.points.length < 2 || stroke.points.length % 2 !== 0) {
       throw new GameError("Malformed stroke.");
     }
-    for (const v of stroke.points) {
-      if (!Number.isInteger(v) || v < 0 || v > CANVAS_SIZE) throw new GameError("Malformed stroke.");
-    }
+    stroke.points.forEach((v, i) => {
+      const max = i % 2 === 0 ? CANVAS_WIDTH : CANVAS_HEIGHT;
+      if (!Number.isInteger(v) || v < 0 || v > max) throw new GameError("Malformed stroke.");
+    });
     points += stroke.points.length / 2;
   }
   if (points > MAX_DRAWING_POINTS) throw new GameError("That drawing is too detailed.");

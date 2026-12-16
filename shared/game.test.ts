@@ -132,6 +132,9 @@ describe("gameplay", () => {
     expect(() =>
       act(game, "a", { type: "drawing", strokes: [{ color: game.players[0].colors[0], points: [0, 1001] }] }),
     ).toThrow(/Malformed/);
+    expect(() =>
+      act(game, "a", { type: "drawing", strokes: [{ color: game.players[0].colors[0], points: [751, 0] }] }),
+    ).toThrow(/Malformed/);
     expect(() => act(game, "a", { type: "drawing", strokes: [] })).toThrow(/Draw/);
   });
 
