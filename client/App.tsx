@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { DebugDraw } from "./DebugDraw";
 import { GameScreen } from "./GameScreen";
 import { Home } from "./Home";
 
@@ -21,7 +22,13 @@ export function App() {
       <h1>
         <a href="/">Pictophone</a>
       </h1>
-      {game ? <GameScreen key={game[1]} gameId={game[1]} /> : <Home />}
+      {game ? (
+        <GameScreen key={game[1]} gameId={game[1]} />
+      ) : path === "/debug/draw" ? (
+        <DebugDraw />
+      ) : (
+        <Home />
+      )}
     </main>
   );
 }
