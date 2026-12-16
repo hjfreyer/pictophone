@@ -79,6 +79,13 @@
       border-radius: 12px;
       touch-action: none;
     }
+    /* /debug/draw: the pad alone, as big as the screen allows, leaving room
+       for the controls (about 160px) below it. */
+    .debug-draw {
+      --side: min(100vw - 16px, 100dvh - 170px);
+      width: var(--side);
+      margin: 8px auto;
+    }
     .pens { display: flex; gap: 10px; }
     .pen {
       width: 44px; height: 44px; padding: 0;

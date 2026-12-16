@@ -22,11 +22,17 @@ export function drawStrokes(ctx: CanvasRenderingContext2D, strokes: Stroke[]): v
   ctx.lineCap = "round";
   ctx.lineJoin = "round";
   for (const { color, points } of strokes) {
-    ctx.strokeStyle = color;
     ctx.beginPath();
+    if (points.length === 2) {
+      // A single tap shows as a dot. Browsers don't stroke a zero-length
+      // line, round caps or not, so fill a circle instead.
+      ctx.fillStyle = color;
+      ctx.arc(points[0], points[1], PEN_WIDTH / 2, 0, 2 * Math.PI);
+      ctx.fill();
+      continue;
+    }
+    ctx.strokeStyle = color;
     ctx.moveTo(points[0], points[1]);
-    // A single tap still shows as a dot.
-    if (points.length === 2) ctx.lineTo(points[0], points[1]);
     for (let i = 2; i < points.length; i += 2) ctx.lineTo(points[i], points[i + 1]);
     ctx.stroke();
   }

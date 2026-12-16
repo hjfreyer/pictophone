@@ -16,8 +16,7 @@ export function DebugDraw() {
 
   const points = result?.reduce((n, s) => n + s.points.length / 2, 0) ?? 0;
   return (
-    <>
-      <h2>Drawing pad (debug)</h2>
+    <div className="debug-draw">
       <DrawingPad key={round} colors={colors} onSubmit={(strokes) => setResult([...strokes])} />
       {result && (
         <p className="muted">
@@ -25,8 +24,10 @@ export function DebugDraw() {
         </p>
       )}
       <div className="actions">
-        <button onClick={reset}>New canvas</button>
+        <button className="secondary" onClick={reset}>
+          New canvas
+        </button>
       </div>
-    </>
+    </div>
   );
 }
