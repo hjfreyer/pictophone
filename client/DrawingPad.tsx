@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CANVAS_SIZE, MAX_DRAWING_POINTS, type Stroke } from "../shared/game";
+import { CANVAS_HEIGHT, CANVAS_WIDTH, MAX_DRAWING_POINTS, type Stroke } from "../shared/game";
 import { drawStrokes, fitCanvas } from "./canvas";
 
 /** Minimum distance between recorded points, in canvas units. */
@@ -32,10 +32,10 @@ export function DrawingPad({
 
   function toCanvas(event: React.PointerEvent): [number, number] {
     const rect = ref.current!.getBoundingClientRect();
-    const clamp = (v: number) => Math.max(0, Math.min(CANVAS_SIZE, Math.round(v)));
+    const clamp = (v: number, max: number) => Math.max(0, Math.min(max, Math.round(v)));
     return [
-      clamp(((event.clientX - rect.left) / rect.width) * CANVAS_SIZE),
-      clamp(((event.clientY - rect.top) / rect.height) * CANVAS_SIZE),
+      clamp(((event.clientX - rect.left) / rect.width) * CANVAS_WIDTH, CANVAS_WIDTH),
+      clamp(((event.clientY - rect.top) / rect.height) * CANVAS_HEIGHT, CANVAS_HEIGHT),
     ];
   }
 

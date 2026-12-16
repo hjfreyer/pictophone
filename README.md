@@ -40,7 +40,7 @@ The waiting room for one game, at `/g/GAME_ID`.
 - A new arrival picks a name. Names are unique within a game.
 - Everyone sees the list of players who have joined, updating live.
 - The player who created the game is its **admin**. Only the admin can press
-  **Start**, and only once there are at least three players. Starting fixes
+  **Start**, and only once there are at least two players. Starting fixes
   the player list and the seating order for the rest of the game.
 
 Someone who opens the link after the game has started can't join. They are

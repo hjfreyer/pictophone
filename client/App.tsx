@@ -17,18 +17,13 @@ export function App() {
   }, []);
 
   const game = path.match(/^\/g\/([A-Za-z0-9_-]+)$/);
+  if (path === "/debug/draw") return <DebugDraw />;
   return (
     <main>
       <h1>
         <a href="/">Pictophone</a>
       </h1>
-      {game ? (
-        <GameScreen key={game[1]} gameId={game[1]} />
-      ) : path === "/debug/draw" ? (
-        <DebugDraw />
-      ) : (
-        <Home />
-      )}
+      {game ? <GameScreen key={game[1]} gameId={game[1]} /> : <Home />}
     </main>
   );
 }

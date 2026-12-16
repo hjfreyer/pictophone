@@ -70,15 +70,25 @@
     .banner { color: var(--muted); font-size: 0.9rem; margin: 8px 0; }
     .share { display: flex; gap: 8px; }
     .share input { color: var(--muted); }
+    /* 3:4, matching CANVAS_WIDTH and CANVAS_HEIGHT. Short enough to fit on
+       screen with the prompt above it and the pens below (about 190px). */
     canvas.drawing {
       display: block;
-      width: 100%;
-      aspect-ratio: 1;
+      width: min(100%, (100dvh - 190px) * 3 / 4);
+      margin: 0 auto;
+      aspect-ratio: 3 / 4;
       background: white;
       border: 1px solid var(--line);
       border-radius: 12px;
       touch-action: none;
     }
+    /* /debug/draw: the pad alone, as big as the screen allows, leaving room
+       for the controls (about 160px) below it. */
+    .debug-draw {
+      width: min(100vw - 16px, (100dvh - 170px) * 3 / 4);
+      margin: 8px auto;
+    }
+    .debug-draw canvas.drawing { width: 100%; }
     .pens { display: flex; gap: 10px; }
     .pen {
       width: 44px; height: 44px; padding: 0;
