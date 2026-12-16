@@ -63,16 +63,25 @@ describe("lobby", () => {
     expect(one).not.toEqual(two);
   });
 
-  it("only lets the admin start, with at least three players", () => {
+  it("only lets the admin start, with at least two players", () => {
     let game = newGame("a");
     game = act(game, "a", { type: "join", name: "A" });
+    expect(() => act(game, "a", { type: "start" })).toThrow(/at least 2/);
     game = act(game, "b", { type: "join", name: "B" });
-    expect(() => act(game, "a", { type: "start" })).toThrow(/at least 3/);
-    game = act(game, "c", { type: "join", name: "C" });
     expect(() => act(game, "b", { type: "start" })).toThrow(/creator/);
     game = act(game, "a", { type: "start" });
     expect(game.phase).toBe("play");
     expect(() => act(game, "d", { type: "join", name: "D" })).toThrow(/started/);
+  });
+
+  it("plays a whole game with two players", () => {
+    let game = started("a", "b");
+    for (let i = 0; i < game.players.length; i++) game = playRound(game);
+    expect(game.phase).toBe("show");
+    expect(game.stacks.map((s) => s.map((e) => e.kind))).toEqual([
+      ["caption", "drawing"],
+      ["caption", "drawing"],
+    ]);
   });
 
   it("requires the admin to have joined before starting", () => {

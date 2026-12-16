@@ -1,7 +1,8 @@
 // The rules of the game, as pure functions over plain data. The server runs
 // these authoritatively; nothing here touches the network or storage.
 
-export const MIN_PLAYERS = 3;
+/** Two is enough to try the game out; three or more is more fun. */
+export const MIN_PLAYERS = 2;
 export const MAX_PLAYERS = 16;
 export const MAX_NAME_LENGTH = 24;
 export const MAX_CAPTION_LENGTH = 140;
