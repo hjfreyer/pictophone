@@ -70,6 +70,22 @@
     .banner { color: var(--muted); font-size: 0.9rem; margin: 8px 0; }
     .share { display: flex; gap: 8px; }
     .share input { color: var(--muted); }
+    .code {
+      font-size: 3rem;
+      font-weight: 700;
+      letter-spacing: 0.25em;
+      /* Balance the spacing after the last letter, so the code is centred. */
+      text-indent: 0.25em;
+      text-align: center;
+      margin: 8px 0 16px;
+      font-variant-numeric: tabular-nums;
+    }
+    input.code-input {
+      font-size: 1.4rem;
+      font-weight: 600;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+    }
     /* 3:4, matching CANVAS_WIDTH and CANVAS_HEIGHT. Short enough to fit on
        screen with the prompt above it and the pens below (about 190px). */
     canvas.drawing {

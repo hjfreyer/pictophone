@@ -19,6 +19,8 @@ export type View =
   | { phase: "closed" }
   | {
       phase: "lobby";
+      /** The short code for joining, or null if it has expired. */
+      code: string | null;
       players: string[];
       /** This player's seat, or null until they join. */
       you: number | null;
@@ -59,6 +61,7 @@ export function viewFor(game: Game | null, playerId: string): View {
     const adminSeat = seatOf(game, game.adminId);
     return {
       phase: "lobby",
+      code: game.code,
       players: game.players.map((p) => p.name),
       you: seat >= 0 ? seat : null,
       adminSeat: adminSeat >= 0 ? adminSeat : null,

@@ -25,18 +25,27 @@ stateDiagram-v2
 
 ### 1. Outer lobby
 
-The landing page at `/`. It is the only screen that isn't tied to a game, and
-it has one button: **Create a game**. That makes a new game and takes the
-player to its inner lobby.
+The landing page at `/`. It is the only screen that isn't tied to a game. It
+has a box for entering a game's short code, and a **Create a game** button,
+which makes a new game and takes the player to its inner lobby.
 
 Each game has a long, random ID that can't practically be guessed, and lives
-at `/g/GAME_ID`. Players invite each other by sharing that link; knowing the
-link is what lets someone in.
+at `/g/GAME_ID`. Knowing that link is what lets someone in.
+
+Each game also gets a **short code**, four letters that are easy to read
+aloud across a room, such as `KDRW`. Entering it on the outer lobby goes to
+the game's link. A code is a temporary alias for the game ID, not the ID
+itself: it works only while the game is gathering players, and is freed for
+another game when the game starts or after 12 hours, whichever is first.
+Codes use only consonants (and no Q), so none spells a word, and ignore case
+and spaces when typed. That gives about 130,000 codes, plenty for the games
+gathering players at any one time.
 
 ### 2. Inner lobby
 
 The waiting room for one game, at `/g/GAME_ID`.
 
+- The screen shows the short code in large letters, and the link to copy.
 - A new arrival picks a name. Names are unique within a game.
 - Everyone sees the list of players who have joined, updating live.
 - The player who created the game is its **admin**. Only the admin can press
@@ -91,11 +100,24 @@ The game is a single-page app talking to Cloudflare Workers.
 | Part | Role |
 |---|---|
 | SPA (TypeScript) | Renders whatever view the server last sent; sends player actions |
-| Worker | Serves the SPA, creates games, routes `/g/GAME_ID` connections to the right game |
-| Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
+| Worker | Serves the SPA, creates games, looks up short codes, routes `/g/GAME_ID` connections to the right game |
+| `GameRoom` Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
+| `CodeSlot` Durable Object, one per short code | Records which game, if any, holds the code |
 
 Because one Durable Object owns each game and handles one message at a time,
 actions are applied in a definite order with no locking.
+
+### Short codes
+
+Creating a game picks a random code and asks that code's `CodeSlot` to claim
+it, retrying with another code if it is taken. Each code has its own object,
+which handles one call at a time, so two games can never hold the same code.
+A claim carries an expiry, so a code is freed even if nothing releases it.
+When the game starts, its `GameRoom` releases the code; when the expiry
+passes first, the lobby stops showing it and the link still works.
+
+If ten random codes in a row are taken, the game is made without a code and
+shared by link only.
 
 ### Updates
 
@@ -131,7 +153,8 @@ under one `meta` key. Games are kept forever for now.
 |---|---|
 | `shared/game.ts` | The rules, as pure functions: `apply(game, player, action)` returns the next state or throws |
 | `shared/view.ts` | `viewFor(game, player)`: what each player's screen shows |
-| `worker/` | The Worker (routing, game creation) and `GameRoom`, the Durable Object for one game |
+| `shared/code.ts` | Making and checking short codes |
+| `worker/` | The Worker (routing, game creation, code lookup), `GameRoom`, the Durable Object for one game, and `CodeSlot`, the one for a short code |
 | `client/` | The React SPA |
 
 The client is bundled with esbuild into `build/public`, which Cloudflare
@@ -159,10 +182,6 @@ npm run deploy     # needs Cloudflare credentials; main deploys automatically
 
 Left out of the MVP on purpose:
 
-- **Short game codes:** a code that is easy to read aloud, entered on the
-  outer lobby. A code is a temporary alias for a game ID, not the ID itself:
-  it works while the game is gathering players and is then reclaimed for
-  reuse.
 - **Archive:** a fifth phase after show and tell, where a finished game can
   be browsed freely by anyone with the link.
 - **Absent players:** letting the group skip someone who has left, or a round

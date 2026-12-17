@@ -15,19 +15,40 @@ type Meta = Omit<Game, "stacks"> & { stackCount: number };
  */
 export class GameRoom extends DurableObject<Env> {
   private game: Game | null = null;
+  /** This game's ID, which names the object. Kept for freeing the short code. */
+  private gameId: string | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     ctx.blockConcurrencyWhile(async () => {
       this.game = await this.load();
+      this.gameId = (await ctx.storage.get<string>("id")) ?? null;
     });
   }
 
-  /** Called once by the Worker right after it picks a fresh game ID. */
-  async create(adminId: string): Promise<void> {
+  /**
+   * Called once by the Worker right after it picks a fresh game ID, with the
+   * short code it claimed for the game and when that claim runs out.
+   */
+  async create(
+    gameId: string,
+    adminId: string,
+    code: string | null,
+    codeExpiresAt: number,
+  ): Promise<void> {
     if (this.game) throw new Error("Game already exists");
-    this.game = newGame(adminId);
+    this.game = newGame(adminId, code);
+    this.gameId = gameId;
+    await this.ctx.storage.put({ meta: toMeta(this.game), id: gameId });
+    if (code) await this.ctx.storage.setAlarm(codeExpiresAt);
+  }
+
+  /** The short code's claim has run out: stop showing it. */
+  async alarm(): Promise<void> {
+    if (!this.game?.code) return;
+    this.game = { ...this.game, code: null };
     await this.ctx.storage.put("meta", toMeta(this.game));
+    this.broadcast();
   }
 
   async fetch(request: Request): Promise<Response> {
@@ -62,8 +83,10 @@ export class GameRoom extends DurableObject<Env> {
         writes[entryKey(added.stack, added.index)] = game.stacks[added.stack][added.index];
       }
       await this.ctx.storage.put(writes);
+      const freedCode = this.game.code && !game.code ? this.game.code : null;
       this.game = game;
       this.broadcast();
+      if (freedCode) await this.releaseCode(freedCode);
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
       send(ws, { type: "error", message: e.message });
@@ -75,6 +98,17 @@ export class GameRoom extends DurableObject<Env> {
       ws.close(code, reason);
     } catch {
       // Already closed.
+    }
+  }
+
+  /** Hand the short code back so another game can use it. */
+  private async releaseCode(code: string): Promise<void> {
+    await this.ctx.storage.deleteAlarm();
+    if (!this.gameId) return;
+    try {
+      await this.env.CODES.get(this.env.CODES.idFromName(code)).release(this.gameId);
+    } catch {
+      // The claim runs out on its own, so the code is freed eventually anyway.
     }
   }
 
@@ -94,7 +128,8 @@ export class GameRoom extends DurableObject<Env> {
       const [, stack, index] = key.split(":").map(Number);
       stacks[stack][index] = entry;
     }
-    return { ...rest, stacks };
+    // Games from before short codes have no code.
+    return { ...rest, code: rest.code ?? null, stacks };
   }
 }
 

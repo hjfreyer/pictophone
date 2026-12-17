@@ -13,9 +13,15 @@
     "run_worker_first": ["/api/*"]
   },
   "durable_objects": {
-    "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+    "bindings": [
+      { "name": "GAMES", "class_name": "GameRoom" },
+      { "name": "CODES", "class_name": "CodeSlot" }
+    ]
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["GameRoom"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
+    { "tag": "v2", "new_sqlite_classes": ["CodeSlot"] }
+  ],
   "workers_dev": true,
   // Pull requests deploy as Previews (`wrangler preview`), each at
   // https://<branch>-pictophone.<subdomain>.workers.dev.
@@ -25,7 +31,10 @@
     // the Preview's own GameRoom class, so each Preview has its own games and
     // never touches production's.
     "durable_objects": {
-      "bindings": [{ "name": "GAMES", "class_name": "GameRoom" }]
+      "bindings": [
+        { "name": "GAMES", "class_name": "GameRoom" },
+        { "name": "CODES", "class_name": "CodeSlot" }
+      ]
     }
   }
 }
