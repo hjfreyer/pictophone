@@ -217,7 +217,9 @@ function CaptionForm({ onSubmit }: { onSubmit: (text: string) => void }) {
 
 function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send: Send }) {
   // Arrive at the top: the previous screen may have been scrolled down.
-  useEffect(() => window.scrollTo({ top: 0 }), []);
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
   return (
     <>
       <h2>Your stack</h2>
