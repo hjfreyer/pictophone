@@ -87,7 +87,7 @@ export function DrawingPad({
     <>
       <canvas
         ref={ref}
-        className="drawing"
+        className="drawing pad"
         onPointerDown={down}
         onPointerMove={move}
         onPointerUp={up}

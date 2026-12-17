@@ -80,6 +80,11 @@
       background: white;
       border: 1px solid var(--line);
       border-radius: 12px;
+    }
+    /* Only the pad you draw on takes over touches. A drawing being shown
+       (the slideshow, or one you're describing) scrolls and behaves like a
+       picture. */
+    canvas.drawing.pad {
       touch-action: none;
       /* iOS Safari still runs its long-press text selection and callout
          gestures with touch-action: none, which can select text elsewhere on
