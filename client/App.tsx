@@ -4,6 +4,7 @@ import { DebugDrawing } from "./DebugDrawing";
 import { DebugIndex } from "./DebugIndex";
 import { GameScreen } from "./GameScreen";
 import { Home } from "./Home";
+import { Logo } from "./Logo";
 
 export function navigate(path: string): void {
   history.pushState(null, "", path);
@@ -23,7 +24,9 @@ export function App() {
   return (
     <main>
       <h1>
-        <a href="/">Pictophone</a>
+        <a href="/">
+          <Logo />
+        </a>
       </h1>
       {game ? (
         <GameScreen key={game[1]} gameId={game[1]} />
