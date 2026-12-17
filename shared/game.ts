@@ -14,7 +14,7 @@ export const CANVAS_WIDTH = 750;
 export const CANVAS_HEIGHT = 1000;
 export const MAX_DRAWING_POINTS = 8000;
 
-export type Phase = "lobby" | "play" | "show" | "done";
+export type Phase = "lobby" | "play" | "review" | "show" | "done";
 
 export type Stroke = {
   color: string;
@@ -55,6 +55,8 @@ export type Action =
   | { type: "start" }
   | { type: "caption"; text: string }
   | { type: "drawing"; strokes: Stroke[] }
+  /** The admin ends the review and starts show and tell. */
+  | { type: "present" }
   | { type: "next" };
 
 /** A rejected action. The message is shown to the player who sent it. */
@@ -125,6 +127,8 @@ export function apply(
         author: seat,
         strokes: checkStrokes(action.strokes, seat >= 0 ? game.players[seat].colors : null),
       });
+    case "present":
+      return { game: present(game, playerId) };
     case "next":
       return { game: next(game, seat) };
   }
@@ -180,9 +184,15 @@ function submit(game: Game, seat: number, entry: Entry): ApplyResult {
   if (!roundDone) return { game: { ...game, stacks }, added };
   if (game.round + 1 < n) return { game: { ...game, stacks, round: game.round + 1 }, added };
   return {
-    game: { ...game, stacks, phase: "show", reveal: { stack: 0, entry: 0 } },
+    game: { ...game, stacks, phase: "review" },
     added,
   };
+}
+
+function present(game: Game, playerId: string): Game {
+  if (game.phase !== "review") throw new GameError("It isn't time for show and tell.");
+  if (playerId !== game.adminId) throw new GameError("Only the host can start show and tell.");
+  return { ...game, phase: "show", reveal: { stack: 0, entry: 0 } };
 }
 
 function next(game: Game, seat: number): Game {
@@ -251,6 +261,7 @@ export function parseAction(data: unknown): Action {
       return { type: "drawing", strokes };
     }
     case "start":
+    case "present":
     case "next":
       return { type: a.type };
     default:

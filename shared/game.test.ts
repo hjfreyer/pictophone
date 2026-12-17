@@ -77,7 +77,7 @@ describe("lobby", () => {
   it("plays a whole game with two players", () => {
     let game = started("a", "b");
     for (let i = 0; i < game.players.length; i++) game = playRound(game);
-    expect(game.phase).toBe("show");
+    expect(game.phase).toBe("review");
     expect(game.stacks.map((s) => s.map((e) => e.kind))).toEqual([
       ["caption", "drawing"],
       ["caption", "drawing"],
@@ -98,14 +98,14 @@ describe("gameplay", () => {
     expect([0, 1, 2].map((seat) => stackFor(3, seat, 2))).toEqual([1, 2, 0]);
   });
 
-  it("plays one round per player, then moves to show and tell", () => {
+  it("plays one round per player, then moves to the review", () => {
     let game = started("a", "b", "c", "d");
     for (let round = 0; round < 4; round++) {
       expect(game.phase).toBe("play");
       expect(game.round).toBe(round);
       game = playRound(game);
     }
-    expect(game.phase).toBe("show");
+    expect(game.phase).toBe("review");
     // Every player contributed once to every stack.
     for (const stack of game.stacks) {
       expect(stack.map((e) => e.kind)).toEqual(["caption", "drawing", "caption", "drawing"]);
@@ -160,15 +160,46 @@ describe("gameplay", () => {
   });
 });
 
-describe("show and tell", () => {
-  function finished(): Game {
-    let game = started("a", "b", "c");
-    for (let i = 0; i < 3; i++) game = playRound(game);
-    return game;
-  }
+/** A game with every round played, in the review phase. */
+function finished(...ids: string[]): Game {
+  let game = started(...ids);
+  for (let i = 0; i < ids.length; i++) game = playRound(game);
+  return game;
+}
 
+describe("review", () => {
+  it("shows each player their own whole stack", () => {
+    const game = finished("a", "b", "c");
+    const view = viewFor(game, "b");
+    expect(view).toMatchObject({ phase: "review", host: "A", isAdmin: false });
+    if (view.phase !== "review") throw new Error();
+    expect(view.entries.map((e) => [e.kind, e.author])).toEqual([
+      ["caption", "B"],
+      ["drawing", "C"],
+      ["caption", "A"],
+    ]);
+    expect(viewFor(game, "a")).toMatchObject({ phase: "review", isAdmin: true });
+  });
+
+  it("only lets the host move everyone on to show and tell", () => {
+    let game = finished("a", "b", "c");
+    expect(() => act(game, "a", { type: "next" })).toThrow(/show and tell/);
+    expect(() => act(game, "b", { type: "present" })).toThrow(/host/);
+    game = act(game, "a", { type: "present" });
+    expect(game.phase).toBe("show");
+    expect(game.reveal).toEqual({ stack: 0, entry: 0 });
+    expect(() => act(game, "a", { type: "present" })).toThrow(/isn't time/);
+  });
+
+  it("can't be skipped during play", () => {
+    const game = started("a", "b");
+    expect(() => act(game, "a", { type: "present" })).toThrow(/isn't time/);
+  });
+});
+
+describe("show and tell", () => {
   it("reveals each stack one entry at a time, controlled by its owner", () => {
-    let game = finished();
+    let game = act(finished("a", "b", "c"), "a", { type: "present" });
     expect(() => act(game, "b", { type: "next" })).toThrow(/controls/);
     const seen: [number, number][] = [[game.reveal.stack, game.reveal.entry]];
     for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c"]) {
@@ -205,6 +236,8 @@ describe("views", () => {
     const views = [viewFor(game, "secret-a"), viewFor(newGame("secret-a"), "x")];
     for (let i = 0; i < 3; i++) game = playRound(game);
     views.push(viewFor(game, "secret-b"));
+    game = act(game, "secret-a", { type: "present" });
+    views.push(viewFor(game, "secret-b"));
     for (const view of views) expect(JSON.stringify(view)).not.toMatch(/secret-/);
   });
 
@@ -217,6 +250,7 @@ describe("views", () => {
 describe("parseAction", () => {
   it("accepts well-formed actions and rejects others", () => {
     expect(parseAction({ type: "next", extra: 1 })).toEqual({ type: "next" });
+    expect(parseAction({ type: "present" })).toEqual({ type: "present" });
     expect(parseAction({ type: "caption", text: "x" })).toEqual({ type: "caption", text: "x" });
     expect(() => parseAction({ type: "caption" })).toThrow(GameError);
     expect(() => parseAction({ type: "drawing", strokes: [{ color: "#000", points: ["1"] }] })).toThrow(
