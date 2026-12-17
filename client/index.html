@@ -81,6 +81,12 @@
       border: 1px solid var(--line);
       border-radius: 12px;
       touch-action: none;
+      /* iOS Safari still runs its long-press text selection and callout
+         gestures with touch-action: none, which can select text elsewhere on
+         the page while a finger lingers mid-stroke. */
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
     }
     /* /debug/draw: the pad alone, as big as the screen allows, leaving room
        for the controls (about 160px) below it. */
