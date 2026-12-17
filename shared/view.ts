@@ -1,7 +1,7 @@
 // What each player's screen shows. The server sends a player a complete View
 // after every change, containing only what that player is allowed to see.
 
-import { type Game, type Stroke, MIN_PLAYERS, kindForRound, seatOf, stackFor } from "./game";
+import { type Entry, type Game, type Stroke, MIN_PLAYERS, kindForRound, seatOf, stackFor } from "./game";
 
 export type Task =
   /** Write a caption: the first phrase of a stack when prompt is null, else a description of the drawing. */
@@ -38,6 +38,15 @@ export type View =
       /** Names of players who haven't submitted this round. */
       waitingOn: string[];
       colors: [string, string];
+    }
+  /** Gameplay is over: each player looks over their own whole stack. */
+  | {
+      phase: "review";
+      /** Every entry of this player's own stack. */
+      entries: ShownEntry[];
+      /** Name of the host, who moves everyone on to show and tell. */
+      host: string;
+      isAdmin: boolean;
     }
   | {
       phase: "show";
@@ -97,6 +106,21 @@ export function viewFor(game: Game | null, playerId: string): View {
     };
   }
 
+  const shown = (e: Entry): ShownEntry =>
+    e.kind === "caption"
+      ? { kind: "caption", author: name(e.author), text: e.text }
+      : { kind: "drawing", author: name(e.author), strokes: e.strokes };
+
+  if (game.phase === "review") {
+    // The admin always plays, since they must join before starting.
+    return {
+      phase: "review",
+      entries: game.stacks[seat].map(shown),
+      host: name(seatOf(game, game.adminId)),
+      isAdmin: playerId === game.adminId,
+    };
+  }
+
   if (game.phase === "show") {
     const { stack, entry } = game.reveal;
     return {
@@ -104,11 +128,7 @@ export function viewFor(game: Game | null, playerId: string): View {
       stack,
       stacks: game.stacks.length,
       owner: name(stack),
-      entries: game.stacks[stack].slice(0, entry + 1).map((e) =>
-        e.kind === "caption"
-          ? { kind: "caption", author: name(e.author), text: e.text }
-          : { kind: "drawing", author: name(e.author), strokes: e.strokes },
-      ),
+      entries: game.stacks[stack].slice(0, entry + 1).map(shown),
       canAdvance: seat === stack,
     };
   }

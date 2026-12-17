@@ -11,7 +11,7 @@ built. Things deliberately left for afterwards are listed under
 
 ## Phases
 
-A game moves through four phases, always forwards.
+A game moves through five phases, always forwards.
 
 ```mermaid
 stateDiagram-v2
@@ -19,7 +19,8 @@ stateDiagram-v2
     [*] --> OuterLobby
     OuterLobby --> InnerLobby: create game
     InnerLobby --> Gameplay: start
-    Gameplay --> ShowAndTell: last round submitted
+    Gameplay --> Review: last round submitted
+    Review --> ShowAndTell: host presents
     ShowAndTell --> [*]
 ```
 
@@ -83,7 +84,17 @@ until they come back.
 - A drawing is stored as its list of strokes, not as an image, so it stays
   small and sharp at any size.
 
-### 4. Show and tell
+### 4. Review
+
+Once the last round is in, each player sees their own stack, the one that
+started with their phrase, all on one screen: every entry, with the name of
+whoever made it. Players can take their time with it and react privately
+before the group goes through everything together.
+
+The host has a **Start show and tell** button, which moves everyone on at
+once. Everyone else sees a note that the host will start it.
+
+### 5. Show and tell
 
 The group reviews the stacks together. Every screen shows the same thing.
 
@@ -124,7 +135,7 @@ shared by link only.
 Each client keeps one WebSocket open to its game.
 
 - **Client → server:** small actions, such as `join(name)`, `start`,
-  `submit(entry)` and `reveal_next`.
+  `submit(entry)`, `present` and `reveal_next`.
 - **Server → client:** after every change, the game sends each connected
   player a complete **view**: everything that player's screen needs, and
   nothing they aren't allowed to see. During gameplay that means only the
@@ -182,7 +193,7 @@ npm run deploy     # needs Cloudflare credentials; main deploys automatically
 
 Left out of the MVP on purpose:
 
-- **Archive:** a fifth phase after show and tell, where a finished game can
+- **Archive:** a phase after show and tell, where a finished game can
   be browsed freely by anyone with the link.
 - **Absent players:** letting the group skip someone who has left, or a round
   timer.

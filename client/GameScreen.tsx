@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
-import type { View } from "../shared/view";
+import type { ShownEntry, View } from "../shared/view";
 import { Drawing } from "./Drawing";
 import { DrawingPad } from "./DrawingPad";
 import { useGame } from "./useGame";
@@ -42,6 +42,8 @@ function Phase({ view, send }: { view: View; send: Send }) {
       return <Lobby view={view} send={send} />;
     case "play":
       return <Play view={view} send={send} />;
+    case "review":
+      return <Review view={view} send={send} />;
     case "show":
       return <Show view={view} send={send} />;
     case "done":
@@ -213,6 +215,54 @@ function CaptionForm({ onSubmit }: { onSubmit: (text: string) => void }) {
   );
 }
 
+function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send: Send }) {
+  // Arrive at the top: the previous screen may have been scrolled down.
+  useEffect(() => {
+    window.scrollTo({ top: 0 });
+  }, []);
+  return (
+    <>
+      <h2>Your stack</h2>
+      <p className="muted">
+        Here's what became of your phrase. Have a look before everyone sees them all together.
+      </p>
+      {view.entries.map((entry, i) => (
+        <EntryCard key={i} entry={entry} first={i === 0} />
+      ))}
+      <div className="actions">
+        {view.isAdmin ? (
+          <button onClick={() => send({ type: "present" })}>Start show and tell</button>
+        ) : (
+          <span className="muted">{view.host} will start show and tell when everyone's ready.</span>
+        )}
+      </div>
+    </>
+  );
+}
+
+function EntryCard({
+  entry,
+  first,
+  cardRef,
+}: {
+  entry: ShownEntry;
+  first: boolean;
+  cardRef?: Ref<HTMLDivElement>;
+}) {
+  return (
+    <div className="card entry" ref={cardRef}>
+      <div className="by">
+        {entry.kind === "caption" ? (first ? "Started by" : "Captioned by") : "Drawn by"} {entry.author}
+      </div>
+      {entry.kind === "caption" ? (
+        <div className="caption">{entry.text}</div>
+      ) : (
+        <Drawing strokes={entry.strokes} />
+      )}
+    </div>
+  );
+}
+
 function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Send }) {
   const last = view.stack + 1 === view.stacks;
   const newest = useRef<HTMLDivElement>(null);
@@ -232,16 +282,12 @@ function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Se
       </p>
       <h2>{view.owner}'s stack</h2>
       {view.entries.map((entry, i) => (
-        <div className="card entry" key={i} ref={i === view.entries.length - 1 ? newest : undefined}>
-          <div className="by">
-            {entry.kind === "caption" ? (i === 0 ? "Started by" : "Captioned by") : "Drawn by"} {entry.author}
-          </div>
-          {entry.kind === "caption" ? (
-            <div className="caption">{entry.text}</div>
-          ) : (
-            <Drawing strokes={entry.strokes} />
-          )}
-        </div>
+        <EntryCard
+          key={i}
+          entry={entry}
+          first={i === 0}
+          cardRef={i === view.entries.length - 1 ? newest : undefined}
+        />
       ))}
       <div className="actions">
         {view.canAdvance ? (
