@@ -25,9 +25,21 @@ export function DrawingPad({
 
   useEffect(() => {
     paint();
+    const canvas = ref.current!;
     const observer = new ResizeObserver(paint);
-    observer.observe(ref.current!);
-    return () => observer.disconnect();
+    observer.observe(canvas);
+    // iOS Safari starts text selection, the magnifier and the callout from
+    // touch events, not pointer events, so cancelling those is what stops a
+    // long or wandering stroke from selecting text on the page. React's touch
+    // listeners are passive, so this one has to be added by hand.
+    const block = (event: TouchEvent) => event.preventDefault();
+    canvas.addEventListener("touchstart", block, { passive: false });
+    canvas.addEventListener("touchmove", block, { passive: false });
+    return () => {
+      observer.disconnect();
+      canvas.removeEventListener("touchstart", block);
+      canvas.removeEventListener("touchmove", block);
+    };
   }, []);
 
   function toCanvas(event: React.PointerEvent): [number, number] {
