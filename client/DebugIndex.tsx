@@ -5,12 +5,10 @@ export function DebugIndex() {
       <h2>Debug</h2>
       <ul>
         <li>
-          <a href="/debug/draw">Drawing pad</a>: the pad on its own. Check strokes, both pens, and that
-          scribbling on an iPhone neither scrolls nor selects text.
+          <a href="/debug/draw">Drawing pad</a>
         </li>
         <li>
-          <a href="/debug/drawing">Shown drawing</a>: a fixed drawing laid out like a slideshow stack.
-          Check it renders sharply and that the page scrolls when a finger starts on the drawing.
+          <a href="/debug/drawing">Shown drawing</a>
         </li>
       </ul>
     </>
