@@ -65,7 +65,17 @@ function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: 
   return (
     <>
       <div className="card">
-        <p>Send this link to everyone playing:</p>
+        {view.code ? (
+          <>
+            <p>Everyone playing can join at {location.host} with the code</p>
+            <p className="code" aria-label={`Game code ${view.code.split("").join(" ")}`}>
+              {view.code}
+            </p>
+            <p className="muted">Or send them this link:</p>
+          </>
+        ) : (
+          <p>Send this link to everyone playing:</p>
+        )}
         <div className="share">
           <input type="text" readOnly value={location.href} onFocus={(e) => e.target.select()} />
           <button

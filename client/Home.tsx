@@ -1,10 +1,14 @@
 import { useState } from "react";
+import { CODE_LENGTH, isCode, normalizeCode } from "../shared/code";
 import { navigate } from "./App";
 import { playerId } from "./identity";
 
 export function Home() {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [code, setCode] = useState("");
+  const [joining, setJoining] = useState(false);
+  const [joinError, setJoinError] = useState<string | null>(null);
 
   async function create() {
     setCreating(true);
@@ -24,15 +28,68 @@ export function Home() {
     }
   }
 
+  async function join() {
+    const wanted = normalizeCode(code);
+    if (!isCode(wanted)) {
+      setJoinError(`Codes are ${CODE_LENGTH} letters.`);
+      return;
+    }
+    setJoining(true);
+    setJoinError(null);
+    try {
+      const response = await fetch(`/api/codes/${wanted}`);
+      if (response.status === 404) {
+        setJoinError("No game is waiting with that code. Check it, or ask for the link.");
+        setJoining(false);
+        return;
+      }
+      if (!response.ok) throw new Error(await response.text());
+      const { id } = (await response.json()) as { id: string };
+      navigate(`/g/${id}`);
+    } catch {
+      setJoinError("Couldn't look up that code. Try again.");
+      setJoining(false);
+    }
+  }
+
   return (
     <>
       <p className="muted">
         Write a phrase, draw someone else's, caption a drawing, and see how it all went wrong.
       </p>
       <div className="card">
-        <p>Start a game, then send the link to everyone playing.</p>
+        <p>Joining a game? Enter its code.</p>
+        <form
+          className="row"
+          onSubmit={(e) => {
+            e.preventDefault();
+            join();
+          }}
+        >
+          <input
+            type="text"
+            className="code-input"
+            placeholder="Code"
+            aria-label="Game code"
+            value={code}
+            maxLength={CODE_LENGTH + 2}
+            autoCapitalize="characters"
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            onChange={(e) => {
+              setCode(e.target.value.toUpperCase());
+              setJoinError(null);
+            }}
+          />
+          <button disabled={joining || !code.trim()}>Join</button>
+        </form>
+        {joinError && <div className="error">{joinError}</div>}
+      </div>
+      <div className="card">
+        <p>Or start a new game and invite everyone playing.</p>
         <div className="actions">
-          <button onClick={create} disabled={creating}>
+          <button className="secondary" onClick={create} disabled={creating}>
             Create a game
           </button>
         </div>

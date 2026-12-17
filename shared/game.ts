@@ -37,6 +37,8 @@ export type Player = {
 export type Game = {
   /** Player ID of the game's creator, who alone can start it. */
   adminId: string;
+  /** The short code that finds this game while it gathers players, or null once it's freed. */
+  code: string | null;
   phase: Phase;
   /** In joining order, which is also the seating order once the game starts. */
   players: Player[];
@@ -58,9 +60,10 @@ export type Action =
 /** A rejected action. The message is shown to the player who sent it. */
 export class GameError extends Error {}
 
-export function newGame(adminId: string): Game {
+export function newGame(adminId: string, code: string | null = null): Game {
   return {
     adminId,
+    code,
     phase: "lobby",
     players: [],
     stacks: [],
@@ -156,7 +159,8 @@ function start(game: Game, playerId: string, seat: number): Game {
   if (game.players.length < MIN_PLAYERS) {
     throw new GameError(`You need at least ${MIN_PLAYERS} players.`);
   }
-  return { ...game, phase: "play", round: 0, stacks: game.players.map(() => []) };
+  // Nobody else can join now, so the short code is freed for another game.
+  return { ...game, phase: "play", code: null, round: 0, stacks: game.players.map(() => []) };
 }
 
 function submit(game: Game, seat: number, entry: Entry): ApplyResult {
