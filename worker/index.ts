@@ -1,13 +1,20 @@
 import { CODE_LIFETIME_MS, isCode, normalizeCode, randomCode } from "../shared/code";
 import type { CodeSlot } from "./codes";
+import type { GameIndex } from "./games";
 import { type GameRoom, isPlayerId } from "./room";
 
 export { CodeSlot } from "./codes";
+export { GameIndex } from "./games";
 export { GameRoom } from "./room";
 
 export interface Env {
   GAMES: DurableObjectNamespace<GameRoom>;
   CODES: DurableObjectNamespace<CodeSlot>;
+  INDEX: DurableObjectNamespace<GameIndex>;
+}
+
+function gameIndex(env: Env): DurableObjectStub<GameIndex> {
+  return env.INDEX.get(env.INDEX.idFromName("all"));
 }
 
 /** 128 random bits, base64url: 22 characters, not practically guessable. */
@@ -53,6 +60,7 @@ export default {
       const expiresAt = Date.now() + CODE_LIFETIME_MS;
       const code = await claimCode(env, id, expiresAt);
       await env.GAMES.get(env.GAMES.idFromName(id)).create(id, adminId, code, expiresAt);
+      await gameIndex(env).add(id, Date.now());
       return Response.json({ id, code });
     }
 
