@@ -15,12 +15,14 @@
   "durable_objects": {
     "bindings": [
       { "name": "GAMES", "class_name": "GameRoom" },
-      { "name": "CODES", "class_name": "CodeSlot" }
+      { "name": "CODES", "class_name": "CodeSlot" },
+      { "name": "INDEX", "class_name": "GameIndex" }
     ]
   },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
-    { "tag": "v2", "new_sqlite_classes": ["CodeSlot"] }
+    { "tag": "v2", "new_sqlite_classes": ["CodeSlot"] },
+    { "tag": "v3", "new_sqlite_classes": ["GameIndex"] }
   ],
   "workers_dev": true,
   // Pull requests deploy as Previews (`wrangler preview`), each at
@@ -33,7 +35,8 @@
     "durable_objects": {
       "bindings": [
         { "name": "GAMES", "class_name": "GameRoom" },
-        { "name": "CODES", "class_name": "CodeSlot" }
+        { "name": "CODES", "class_name": "CodeSlot" },
+        { "name": "INDEX", "class_name": "GameIndex" }
       ]
     }
   }

@@ -114,6 +114,7 @@ The game is a single-page app talking to Cloudflare Workers.
 | Worker | Serves the SPA, creates games, looks up short codes, routes `/g/GAME_ID` connections to the right game |
 | `GameRoom` Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
 | `CodeSlot` Durable Object, one per short code | Records which game, if any, holds the code |
+| `GameIndex` Durable Object, just one | Records every game as it is made, since Durable Objects can't be listed |
 
 Because one Durable Object owns each game and handles one message at a time,
 actions are applied in a definite order with no locking.
