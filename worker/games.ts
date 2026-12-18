@@ -5,8 +5,8 @@ export type GameListing = { id: string; createdAt: number };
 
 /**
  * A single instance, named "all", that records every game when it is made.
- * Durable Objects can't be enumerated, so this is how games can be listed,
- * such as for an admin page. Games made before it existed aren't in it.
+ * Durable Objects can't be enumerated, so this is how the admin page lists
+ * games. Games made before it existed aren't in it.
  */
 export class GameIndex extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {

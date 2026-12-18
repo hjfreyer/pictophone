@@ -19,6 +19,12 @@
       { "name": "INDEX", "class_name": "GameIndex" }
     ]
   },
+  // The admin page and API are behind Cloudflare Access. The Worker also
+  // checks Access's token on /api/admin, against these. See the README.
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_AUD": ""
+  },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["GameRoom"] },
     { "tag": "v2", "new_sqlite_classes": ["CodeSlot"] },
@@ -38,6 +44,11 @@
         { "name": "CODES", "class_name": "CodeSlot" },
         { "name": "INDEX", "class_name": "GameIndex" }
       ]
+    },
+    // Vars aren't inherited either.
+    "vars": {
+      "ACCESS_TEAM_DOMAIN": "",
+      "ACCESS_AUD": ""
     }
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { AdminIndex } from "./AdminIndex";
 import { DebugDraw } from "./DebugDraw";
 import { DebugDrawing } from "./DebugDrawing";
 import { DebugIndex } from "./DebugIndex";
@@ -30,6 +31,8 @@ export function App() {
       </h1>
       {game ? (
         <GameScreen key={game[1]} gameId={game[1]} />
+      ) : path === "/admin" ? (
+        <AdminIndex />
       ) : path === "/debug" ? (
         <DebugIndex />
       ) : path === "/debug/drawing" ? (

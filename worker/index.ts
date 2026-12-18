@@ -1,4 +1,5 @@
 import { CODE_LIFETIME_MS, isCode, normalizeCode, randomCode } from "../shared/code";
+import { verifyAccessToken } from "./access";
 import type { CodeSlot } from "./codes";
 import type { GameIndex } from "./games";
 import { type GameRoom, isPlayerId } from "./room";
@@ -11,10 +12,25 @@ export interface Env {
   GAMES: DurableObjectNamespace<GameRoom>;
   CODES: DurableObjectNamespace<CodeSlot>;
   INDEX: DurableObjectNamespace<GameIndex>;
+  /** The Zero Trust team domain, such as "myteam.cloudflareaccess.com". */
+  ACCESS_TEAM_DOMAIN?: string;
+  /** The Audience (AUD) tag of the Access application guarding /admin. */
+  ACCESS_AUD?: string;
 }
 
 function gameIndex(env: Env): DurableObjectStub<GameIndex> {
   return env.INDEX.get(env.INDEX.idFromName("all"));
+}
+
+/**
+ * Whether the request came through Cloudflare Access for the admin
+ * application. With Access not configured, admin is closed.
+ */
+async function isAdmin(request: Request, env: Env): Promise<boolean> {
+  const token = request.headers.get("Cf-Access-Jwt-Assertion");
+  if (!token || !env.ACCESS_TEAM_DOMAIN || !env.ACCESS_AUD) return false;
+  const config = { teamDomain: env.ACCESS_TEAM_DOMAIN, aud: env.ACCESS_AUD };
+  return (await verifyAccessToken(token, config).catch(() => null)) !== null;
 }
 
 /** 128 random bits, base64url: 22 characters, not practically guessable. */
@@ -62,6 +78,14 @@ export default {
       await env.GAMES.get(env.GAMES.idFromName(id)).create(id, adminId, code, expiresAt);
       await gameIndex(env).add(id, Date.now());
       return Response.json({ id, code });
+    }
+
+    if (url.pathname.startsWith("/api/admin/")) {
+      if (!(await isAdmin(request, env))) return new Response("Forbidden", { status: 403 });
+      if (url.pathname === "/api/admin/games" && request.method === "GET") {
+        return Response.json(await gameIndex(env).list());
+      }
+      return new Response("Not found", { status: 404 });
     }
 
     const lookup = url.pathname.match(CODE_PATH);

@@ -114,7 +114,7 @@ The game is a single-page app talking to Cloudflare Workers.
 | Worker | Serves the SPA, creates games, looks up short codes, routes `/g/GAME_ID` connections to the right game |
 | `GameRoom` Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
 | `CodeSlot` Durable Object, one per short code | Records which game, if any, holds the code |
-| `GameIndex` Durable Object, just one | Records every game as it is made, since Durable Objects can't be listed |
+| `GameIndex` Durable Object, just one | Records every game as it is made, for the admin page |
 
 Because one Durable Object owns each game and handles one message at a time,
 actions are applied in a definite order with no locking.
@@ -180,6 +180,33 @@ Other branches deploy as Previews at
 Durable Objects, so playing a preview never touches production games.
 Deploying from a Claude Code cloud session doesn't work: its proxy replaces
 the credentials Wrangler uses to upload static assets.
+
+### Admin
+
+`/admin` lists every game, newest first, linking to each. Durable Objects
+can't be enumerated, so `GameIndex` records each game when it is made; games
+made before it existed aren't listed.
+
+The page and its API, `/api/admin/*`, sit behind
+[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/),
+which makes visitors sign in before a request reaches the Worker. The Worker
+also checks the token Access attaches (the `Cf-Access-Jwt-Assertion`
+header), so the API stays closed if the Access policy is ever removed. With
+the vars below unset, `/api/admin/*` always answers 403.
+
+To set it up:
+
+1. In the Cloudflare dashboard, open **Zero Trust** and enable it with a team
+   name and the Free plan. The team domain is then
+   `<team>.cloudflareaccess.com`.
+2. Under **Access → Applications**, add a **Self-hosted** application with
+   two destinations: `pictophone.yt-cf1.workers.dev/admin` and
+   `pictophone.yt-cf1.workers.dev/api/admin`. To cover Previews too, add the
+   same paths on `*-pictophone.yt-cf1.workers.dev`.
+3. Give it an **Allow** policy for the emails of the admins.
+4. Copy the application's **Audience (AUD) tag** from its settings, and put it
+   and the team domain in `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in
+   `wrangler.jsonc`, in both `vars` blocks. Neither is secret.
 
 ```sh
 npm install
