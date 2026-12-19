@@ -1,8 +1,9 @@
-import { type Ref, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
-import type { ShownEntry, View } from "../shared/view";
+import type { View } from "../shared/view";
 import { Drawing } from "./Drawing";
 import { DrawingPad } from "./DrawingPad";
+import { EntryCard, Link, Stack } from "./Stack";
 import { useGame } from "./useGame";
 
 type Send = (action: Action) => void;
@@ -13,12 +14,20 @@ export function GameScreen({ gameId }: { gameId: string }) {
     <>
       {!connected && view && <p className="banner">Reconnecting…</p>}
       {error && <div className="error">{error}</div>}
-      {view ? <Phase view={view} send={send} /> : <p className="muted">Connecting…</p>}
+      {view ? <Phase view={view} send={send} gameId={gameId} /> : <p className="muted">Connecting…</p>}
     </>
   );
 }
 
-function Phase({ view, send }: { view: View; send: Send }) {
+function Phase({
+  view,
+  send,
+  gameId,
+}: {
+  view: View;
+  send: Send;
+  gameId: string;
+}) {
   switch (view.phase) {
     case "missing":
       return (
@@ -49,8 +58,11 @@ function Phase({ view, send }: { view: View; send: Send }) {
     case "done":
       return (
         <div className="card">
-          <h2>That's everything!</h2>
+          <h2 style={{ marginTop: 0 }}>That's everything!</h2>
           <p className="muted">Thanks for playing.</p>
+          <p>
+            <Link to={`/g/${gameId}/view`}>Look back over every stack</Link>
+          </p>
           <p>
             <a href="/">Start a new game</a>
           </p>
@@ -222,13 +234,11 @@ function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send
   }, []);
   return (
     <>
-      <h2>Your stack</h2>
-      <p className="muted">
-        Here's what became of your phrase. Have a look before everyone sees them all together.
-      </p>
-      {view.entries.map((entry, i) => (
-        <EntryCard key={i} entry={entry} first={i === 0} />
-      ))}
+      <Stack
+        title="Your stack"
+        intro="Here's what became of your phrase. Have a look before everyone sees them all together."
+        entries={view.entries}
+      />
       <div className="actions">
         {view.isAdmin ? (
           <button onClick={() => send({ type: "present" })}>Start show and tell</button>
@@ -237,29 +247,6 @@ function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send
         )}
       </div>
     </>
-  );
-}
-
-function EntryCard({
-  entry,
-  first,
-  cardRef,
-}: {
-  entry: ShownEntry;
-  first: boolean;
-  cardRef?: Ref<HTMLDivElement>;
-}) {
-  return (
-    <div className="card entry" ref={cardRef}>
-      <div className="by">
-        {entry.kind === "caption" ? (first ? "Started by" : "Captioned by") : "Drawn by"} {entry.author}
-      </div>
-      {entry.kind === "caption" ? (
-        <div className="caption">{entry.text}</div>
-      ) : (
-        <Drawing strokes={entry.strokes} />
-      )}
-    </div>
   );
 }
 
