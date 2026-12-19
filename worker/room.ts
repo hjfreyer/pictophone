@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { type Entry, type Game, GameError, apply, newGame, parseAction } from "../shared/game";
-import { type ServerMessage, viewFor } from "../shared/view";
+import { type Archive, type ServerMessage, archiveFor, viewFor } from "../shared/view";
 import type { Env } from "./index";
 
 type Meta = Omit<Game, "stacks"> & { stackCount: number };
@@ -41,6 +41,11 @@ export class GameRoom extends DurableObject<Env> {
     this.gameId = gameId;
     await this.ctx.storage.put({ meta: toMeta(this.game), id: gameId });
     if (code) await this.ctx.storage.setAlarm(codeExpiresAt);
+  }
+
+  /** Every stack, for anyone, once the game is over. */
+  async archive(): Promise<Archive> {
+    return archiveFor(this.game);
   }
 
   /** The short code's claim has run out: stop showing it. */

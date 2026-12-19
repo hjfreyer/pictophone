@@ -10,7 +10,7 @@ import {
   parseAction,
   stackFor,
 } from "./game";
-import { viewFor } from "./view";
+import { archiveFor, viewFor } from "./view";
 
 /** Deterministic, but different on every call, so players get different palettes. */
 let seed = 0;
@@ -215,20 +215,23 @@ describe("show and tell", () => {
     expect(game.phase).toBe("done");
   });
 
-  it("ends with an archive of every stack in full", () => {
+  it("opens an archive of every stack in full once it's over", () => {
     let game = act(finished("a", "b", "c"), "a", { type: "present" });
+    expect(archiveFor(game)).toEqual({ status: "unfinished" });
     for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c", "c"]) {
       game = act(game, owner, { type: "next" });
     }
-    const view = viewFor(game, "b");
-    if (view.phase !== "done") throw new Error();
-    expect(view.stacks.map((s) => s.owner)).toEqual(["A", "B", "C"]);
-    expect(view.stacks[1].entries.map((e) => [e.kind, e.author])).toEqual([
+    const archive = archiveFor(game);
+    if (archive.status !== "done") throw new Error();
+    expect(archive.stacks.map((s) => s.owner)).toEqual(["A", "B", "C"]);
+    expect(archive.stacks[1].entries.map((e) => [e.kind, e.author])).toEqual([
       ["caption", "B"],
       ["drawing", "C"],
       ["caption", "A"],
     ]);
-    expect(viewFor(game, "z")).toEqual({ phase: "closed" });
+    expect(JSON.stringify(archive)).not.toMatch(/"[abc]"/);
+    expect(archiveFor(null)).toEqual({ status: "missing" });
+    expect(archiveFor(started("a", "b"))).toEqual({ status: "unfinished" });
   });
 });
 
