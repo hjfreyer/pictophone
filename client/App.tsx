@@ -19,7 +19,8 @@ export function App() {
     return () => removeEventListener("popstate", onPop);
   }, []);
 
-  const game = path.match(/^\/g\/([A-Za-z0-9_-]+)$/);
+  // /g/GAME_ID, or /g/GAME_ID/stack/N for one stack of a finished game's archive.
+  const game = path.match(/^\/g\/([A-Za-z0-9_-]+)(?:\/stack\/([1-9][0-9]*))?$/);
   if (path === "/debug/draw") return <DebugDraw />;
   return (
     <main>
@@ -29,7 +30,11 @@ export function App() {
         </a>
       </h1>
       {game ? (
-        <GameScreen key={game[1]} gameId={game[1]} />
+        <GameScreen
+          key={game[1]}
+          gameId={game[1]}
+          stack={game[2] === undefined ? null : Number(game[2]) - 1}
+        />
       ) : path === "/debug" ? (
         <DebugIndex />
       ) : path === "/debug/drawing" ? (
