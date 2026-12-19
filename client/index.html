@@ -146,6 +146,28 @@
       text-decoration: none;
     }
     .archive .owner { font-weight: 600; color: var(--accent); }
+    .back { margin: 0 0 8px; }
+    .back a { color: var(--accent); text-decoration: none; font-weight: 600; }
+    .pager {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0;
+    }
+    .pager-button {
+      justify-self: start;
+      padding: 8px 14px;
+      border: 1px solid var(--accent);
+      border-radius: 8px;
+      background: white;
+      color: var(--accent);
+      font-weight: 600;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+    .pager-button:last-child { justify-self: end; }
+    .pager-button[aria-disabled] { visibility: hidden; }
   </style>
 </head>
 <body>

@@ -2,9 +2,6 @@ import { useEffect, useState } from "react";
 import type { Archive } from "../shared/view";
 import { Link, Stack } from "./Stack";
 
-/** How often to look again while the game is still being played. */
-const RECHECK_MS = 10_000;
-
 /**
  * A finished game's archive. Anyone with the link can see it, whether or not
  * they played: it depends only on the game, never on who is looking.
@@ -47,15 +44,12 @@ function useArchive(gameId: string): Archive | null | "error" {
   const [archive, setArchive] = useState<Archive | null | "error">(null);
   useEffect(() => {
     let stopped = false;
-    let retry: ReturnType<typeof setTimeout> | undefined;
     async function load() {
       try {
         const res = await fetch(`/api/games/${gameId}/archive`);
         if (!res.ok) throw new Error(res.statusText);
         const next = (await res.json()) as Archive;
-        if (stopped) return;
-        setArchive(next);
-        if (next.status === "unfinished") retry = setTimeout(load, RECHECK_MS);
+        if (!stopped) setArchive(next);
       } catch {
         if (!stopped) setArchive("error");
       }
@@ -63,7 +57,6 @@ function useArchive(gameId: string): Archive | null | "error" {
     load();
     return () => {
       stopped = true;
-      clearTimeout(retry);
     };
   }, [gameId]);
   return archive;
@@ -114,21 +107,39 @@ function ArchivedStack({ archive, gameId, stack }: { archive: Done; gameId: stri
       </div>
     );
   }
-  const nav = (
-    <div className="actions">
-      <Link to={list}>← All stacks</Link>
-      {stack > 0 && <Link to={`${list}/stack/${stack}`}>Previous stack</Link>}
-      {stack + 1 < archive.stacks.length && <Link to={`${list}/stack/${stack + 2}`}>Next stack →</Link>}
-    </div>
-  );
+  const pager = <Pager list={list} stack={stack} stacks={archive.stacks.length} />;
   return (
     <>
-      {nav}
-      <p className="muted">
-        Stack {stack + 1} of {archive.stacks.length}
+      <p className="back">
+        <Link to={list}>‹ All stacks</Link>
       </p>
+      {pager}
       <Stack title={`${shown.owner}'s stack`} entries={shown.entries} />
-      {nav}
+      {pager}
     </>
+  );
+}
+
+/** Previous and next buttons either side of "Stack N of M". */
+function Pager({ list, stack, stacks }: { list: string; stack: number; stacks: number }) {
+  const button = (to: number, label: string) =>
+    to >= 0 && to < stacks ? (
+      <Link to={`${list}/stack/${to + 1}`} className="pager-button">
+        {label}
+      </Link>
+    ) : (
+      // Keeps the counter centred at either end.
+      <span className="pager-button" aria-disabled="true">
+        {label}
+      </span>
+    );
+  return (
+    <nav className="pager" aria-label="Stacks">
+      {button(stack - 1, "‹ Previous")}
+      <span className="muted">
+        Stack {stack + 1} of {stacks}
+      </span>
+      {button(stack + 1, "Next ›")}
+    </nav>
   );
 }

@@ -4,10 +4,19 @@ import { navigate } from "./App";
 import { Drawing } from "./Drawing";
 
 /** A link within the app that doesn't reload the page, so a game stays connected. */
-export function Link({ to, children }: { to: string; children: ReactNode }) {
+export function Link({
+  to,
+  className,
+  children,
+}: {
+  to: string;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <a
       href={to}
+      className={className}
       onClick={(e) => {
         if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
         e.preventDefault();
