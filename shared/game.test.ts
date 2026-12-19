@@ -214,6 +214,22 @@ describe("show and tell", () => {
     game = act(game, "c", { type: "next" });
     expect(game.phase).toBe("done");
   });
+
+  it("ends with an archive of every stack in full", () => {
+    let game = act(finished("a", "b", "c"), "a", { type: "present" });
+    for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c", "c"]) {
+      game = act(game, owner, { type: "next" });
+    }
+    const view = viewFor(game, "b");
+    if (view.phase !== "done") throw new Error();
+    expect(view.stacks.map((s) => s.owner)).toEqual(["A", "B", "C"]);
+    expect(view.stacks[1].entries.map((e) => [e.kind, e.author])).toEqual([
+      ["caption", "B"],
+      ["drawing", "C"],
+      ["caption", "A"],
+    ]);
+    expect(viewFor(game, "z")).toEqual({ phase: "closed" });
+  });
 });
 
 describe("views", () => {
@@ -237,6 +253,8 @@ describe("views", () => {
     for (let i = 0; i < 3; i++) game = playRound(game);
     views.push(viewFor(game, "secret-b"));
     game = act(game, "secret-a", { type: "present" });
+    views.push(viewFor(game, "secret-b"));
+    for (let i = 0; i < 9; i++) game = act(game, `secret-${"abc"[Math.floor(i / 3)]}`, { type: "next" });
     views.push(viewFor(game, "secret-b"));
     for (const view of views) expect(JSON.stringify(view)).not.toMatch(/secret-/);
   });
