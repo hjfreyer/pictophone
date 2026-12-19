@@ -1,36 +1,24 @@
-import { type ReactNode, type Ref, useEffect, useRef, useState } from "react";
+import { type Ref, useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
 import type { ShownEntry, View } from "../shared/view";
-import { navigate } from "./App";
 import { Drawing } from "./Drawing";
 import { DrawingPad } from "./DrawingPad";
 import { useGame } from "./useGame";
 
 type Send = (action: Action) => void;
 
-export function GameScreen({ gameId, stack }: { gameId: string; stack: number | null }) {
+export function GameScreen({ gameId }: { gameId: string }) {
   const { view, error, connected, send } = useGame(gameId);
   return (
     <>
       {!connected && view && <p className="banner">Reconnecting…</p>}
       {error && <div className="error">{error}</div>}
-      {view ? <Phase view={view} send={send} gameId={gameId} stack={stack} /> : <p className="muted">Connecting…</p>}
+      {view ? <Phase view={view} send={send} /> : <p className="muted">Connecting…</p>}
     </>
   );
 }
 
-function Phase({
-  view,
-  send,
-  gameId,
-  stack,
-}: {
-  view: View;
-  send: Send;
-  gameId: string;
-  /** The archived stack the URL asks for, if any. */
-  stack: number | null;
-}) {
+function Phase({ view, send }: { view: View; send: Send }) {
   switch (view.phase) {
     case "missing":
       return (
@@ -59,123 +47,16 @@ function Phase({
     case "show":
       return <Show view={view} send={send} />;
     case "done":
-      return stack === null ? (
-        <Archive view={view} gameId={gameId} />
-      ) : (
-        <ArchivedStack view={view} gameId={gameId} stack={stack} />
+      return (
+        <div className="card">
+          <h2>That's everything!</h2>
+          <p className="muted">Thanks for playing.</p>
+          <p>
+            <a href="/">Start a new game</a>
+          </p>
+        </div>
       );
   }
-}
-
-/** A link within the app that doesn't reload the page, so the game stays connected. */
-function Link({ to, children }: { to: string; children: ReactNode }) {
-  return (
-    <a
-      href={to}
-      onClick={(e) => {
-        if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-        e.preventDefault();
-        navigate(to);
-      }}
-    >
-      {children}
-    </a>
-  );
-}
-
-function Archive({ view, gameId }: { view: Extract<View, { phase: "done" }>; gameId: string }) {
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, []);
-  return (
-    <>
-      <div className="card">
-        <h2 style={{ marginTop: 0 }}>That's everything!</h2>
-        <p className="muted">Thanks for playing. Every stack is kept here to look back on.</p>
-        <p>
-          <a href="/">Start a new game</a>
-        </p>
-      </div>
-      <h2>The stacks</h2>
-      <ul className="archive">
-        {view.stacks.map((s, i) => {
-          const first = s.entries[0];
-          return (
-            <li key={i}>
-              <Link to={`/g/${gameId}/stack/${i + 1}`}>
-                <span className="owner">{s.owner}'s stack</span>
-                {first?.kind === "caption" && <span className="muted">“{first.text}”</span>}
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
-    </>
-  );
-}
-
-function ArchivedStack({
-  view,
-  gameId,
-  stack,
-}: {
-  view: Extract<View, { phase: "done" }>;
-  gameId: string;
-  stack: number;
-}) {
-  useEffect(() => {
-    window.scrollTo({ top: 0 });
-  }, [stack]);
-  const archive = `/g/${gameId}`;
-  const shown = view.stacks[stack];
-  if (!shown) {
-    return (
-      <div className="card">
-        <p>This game has no such stack.</p>
-        <p>
-          <Link to={archive}>See all the stacks</Link>
-        </p>
-      </div>
-    );
-  }
-  const nav = (
-    <div className="actions">
-      <Link to={archive}>← All stacks</Link>
-      {stack > 0 && <Link to={`${archive}/stack/${stack}`}>Previous stack</Link>}
-      {stack + 1 < view.stacks.length && <Link to={`${archive}/stack/${stack + 2}`}>Next stack →</Link>}
-    </div>
-  );
-  return (
-    <>
-      {nav}
-      <p className="muted">
-        Stack {stack + 1} of {view.stacks.length}
-      </p>
-      <Stack title={`${shown.owner}'s stack`} entries={shown.entries} />
-      {nav}
-    </>
-  );
-}
-
-/** A whole stack, every entry shown: for the review and the archive. */
-function Stack({
-  title,
-  intro,
-  entries,
-}: {
-  title: string;
-  intro?: string;
-  entries: ShownEntry[];
-}) {
-  return (
-    <>
-      <h2>{title}</h2>
-      {intro && <p className="muted">{intro}</p>}
-      {entries.map((entry, i) => (
-        <EntryCard key={i} entry={entry} first={i === 0} />
-      ))}
-    </>
-  );
 }
 
 function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: Send }) {
@@ -341,11 +222,13 @@ function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send
   }, []);
   return (
     <>
-      <Stack
-        title="Your stack"
-        intro="Here's what became of your phrase. Have a look before everyone sees them all together."
-        entries={view.entries}
-      />
+      <h2>Your stack</h2>
+      <p className="muted">
+        Here's what became of your phrase. Have a look before everyone sees them all together.
+      </p>
+      {view.entries.map((entry, i) => (
+        <EntryCard key={i} entry={entry} first={i === 0} />
+      ))}
       <div className="actions">
         {view.isAdmin ? (
           <button onClick={() => send({ type: "present" })}>Start show and tell</button>
