@@ -5,6 +5,7 @@ import { Drawing } from "./Drawing";
 import { DrawingPad } from "./DrawingPad";
 import { EntryCard, Link, Stack } from "./Stack";
 import { useGame } from "./useGame";
+import { useWakeLock } from "./useWakeLock";
 
 type Send = (action: Action) => void;
 
@@ -253,6 +254,9 @@ function Review({ view, send }: { view: Extract<View, { phase: "review" }>; send
 function Show({ view, send }: { view: Extract<View, { phase: "show" }>; send: Send }) {
   const last = view.stack + 1 === view.stacks;
   const newest = useRef<HTMLDivElement>(null);
+  // Everyone watches along while each stack is shown, often without touching
+  // their phone for a while: don't let the screen sleep.
+  useWakeLock();
   // Every player's screen follows the reveal: bring each newly revealed entry
   // (and the button below it) into view, and start each new stack at the top.
   useEffect(() => {
