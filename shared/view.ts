@@ -57,7 +57,10 @@ export type View =
       entries: ShownEntry[];
       canAdvance: boolean;
     }
-  | { phase: "done" };
+  /** Show and tell is over: the archive, with every stack in full. */
+  | { phase: "done"; stacks: ArchivedStack[] };
+
+export type ArchivedStack = { owner: string; entries: ShownEntry[] };
 
 export type ServerMessage = { type: "view"; view: View } | { type: "error"; message: string };
 
@@ -133,5 +136,8 @@ export function viewFor(game: Game | null, playerId: string): View {
     };
   }
 
-  return { phase: "done" };
+  return {
+    phase: "done",
+    stacks: game.stacks.map((stack, i) => ({ owner: name(i), entries: stack.map(shown) })),
+  };
 }
