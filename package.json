@@ -5,9 +5,11 @@
   "scripts": {
     "build:client": "esbuild client/main.tsx --bundle --minify --format=esm --jsx=automatic --target=es2022 --outfile=build/public/client.js && cp client/index.html build/public/index.html",
     "dev": "wrangler dev",
+    "dev:admin": "wrangler dev -c admin/wrangler.jsonc --port 8788 --inspector-port 9230",
     "deploy": "wrangler deploy",
+    "deploy:admin": "wrangler deploy -c admin/wrangler.jsonc",
     "test": "vitest run",
-    "typecheck": "tsc -p worker && tsc -p client"
+    "typecheck": "tsc -p worker && tsc -p client && tsc -p admin"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261214.1",

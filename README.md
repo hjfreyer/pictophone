@@ -114,7 +114,8 @@ The game is a single-page app talking to Cloudflare Workers.
 | Worker | Serves the SPA, creates games, looks up short codes, routes `/g/GAME_ID` connections to the right game |
 | `GameRoom` Durable Object, one per game | Holds the game's state and every player's WebSocket; the only thing that changes the state |
 | `CodeSlot` Durable Object, one per short code | Records which game, if any, holds the code |
-| `GameIndex` Durable Object, just one | Records every game as it is made, for the admin page |
+| `GameIndex` Durable Object, just one | Records every game as it is made, since Durable Objects can't be listed |
+| Admin Worker | A separate Worker at `admin.pictophone.app`: lists every game, behind Cloudflare Access |
 
 Because one Durable Object owns each game and handles one message at a time,
 actions are applied in a definite order with no locking.
@@ -168,6 +169,7 @@ under one `meta` key. Games are kept forever for now.
 | `shared/code.ts` | Making and checking short codes |
 | `worker/` | The Worker (routing, game creation, code lookup), `GameRoom`, the Durable Object for one game, and `CodeSlot`, the one for a short code |
 | `client/` | The React SPA |
+| `admin/` | The admin Worker, with its own `wrangler.jsonc` |
 
 The client is bundled with esbuild into `build/public`, which Cloudflare
 serves as static assets; any path that isn't a file gets `index.html`, and
@@ -181,41 +183,44 @@ Durable Objects, so playing a preview never touches production games.
 Deploying from a Claude Code cloud session doesn't work: its proxy replaces
 the credentials Wrangler uses to upload static assets.
 
-### Admin
-
-`/admin` lists every game, newest first, linking to each. Durable Objects
-can't be enumerated, so `GameIndex` records each game when it is made; games
-made before it existed aren't listed.
-
-The page and its API, `/api/admin/*`, sit behind
-[Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/configure-apps/self-hosted-public-app/),
-which makes visitors sign in before a request reaches the Worker. The Worker
-also checks the token Access attaches (the `Cf-Access-Jwt-Assertion`
-header), so the API stays closed if the Access policy is ever removed. With
-the vars below unset, `/api/admin/*` always answers 403.
-
-It is set up for the `restless-leaf-8691` team. To set it up again:
-
-1. In the Cloudflare dashboard, open **Zero Trust** and enable it with a team
-   name and the Free plan. The team domain is then
-   `<team>.cloudflareaccess.com`.
-2. Under **Access → Applications**, add a **Self-hosted** application with
-   two destinations: `pictophone.app/admin` and `pictophone.app/api/admin`.
-   To use the admin page on Previews too, add the same paths on
-   `*-pictophone.yt-cf1.workers.dev`. On any hostname Access doesn't cover,
-   `/api/admin` answers 403, because the Worker finds no Access token.
-3. Give it an **Allow** policy for the emails of the admins.
-4. Copy the application's **Audience (AUD) tag** from its settings, and put it
-   and the team domain in `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in
-   `wrangler.jsonc`, in both `vars` blocks. Neither is secret.
-
 ```sh
 npm install
 npm run dev        # http://localhost:8787, with local Durable Object storage
 npm test           # unit tests for the game rules
 npm run typecheck
 npm run deploy     # needs Cloudflare credentials; main deploys automatically
+npm run dev:admin  # http://localhost:8788, alongside `npm run dev`
 ```
+
+### Admin
+
+The admin site is a second Worker, `pictophone-admin`, at
+`admin.pictophone.app`. It lists every game in `GameIndex`, newest first,
+each linking to its page on `pictophone.app`. It reaches the game Worker's
+`GameIndex` through a Durable Object binding with `script_name: "pictophone"`,
+so it reads the same object the game writes to. Games made before
+`GameIndex` existed aren't listed.
+
+The whole Worker is behind Cloudflare Access, turned on for the Worker
+itself rather than for a hostname, so every way of reaching it needs sign-in.
+That suits a Worker without WebSockets; Worker-level Access refuses WebSocket
+upgrades, which is why the game Worker can't be protected this way. The Worker
+also refuses any request Access didn't authenticate (`ctx.access` is unset),
+so it stays closed even if the Access rule is removed. It serves no static
+assets, because `ctx.access` isn't passed to Workers that do.
+
+It has no `workers.dev` URL or Previews: they would read production's games.
+`npm run dev:admin` simulates a signed-in user (the `access.dev` block in
+`admin/wrangler.jsonc`) and reads the games of a local `npm run dev`.
+
+To set it up:
+
+1. Deploy it once: in Workers & Pages, create a Worker from this repository
+   named `pictophone-admin`, with the deploy command
+   `npx wrangler deploy -c admin/wrangler.jsonc`. Pushes to `main` then
+   deploy it too. This also adds the `admin.pictophone.app` Custom Domain.
+2. On the Worker's **Access** tab, select **Protect this Worker behind
+   Access**, choose **All traffic**, and allow the admins' emails.
 
 
 ## Later

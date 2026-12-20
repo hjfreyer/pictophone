@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { AdminIndex } from "./AdminIndex";
 import { ArchiveScreen } from "./Archive";
 import { DebugDraw } from "./DebugDraw";
 import { DebugDrawing } from "./DebugDrawing";
@@ -34,8 +33,6 @@ export function App() {
       </h1>
       {game ? (
         <GameScreen key={game[1]} gameId={game[1]} />
-      ) : path === "/admin" ? (
-        <AdminIndex />
       ) : archive ? (
         <ArchiveScreen
           key={archive[1]}
