@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { AdminIndex } from "./AdminIndex";
+import { ArchiveScreen } from "./Archive";
 import { DebugDraw } from "./DebugDraw";
 import { DebugDrawing } from "./DebugDrawing";
 import { DebugIndex } from "./DebugIndex";
@@ -21,6 +22,8 @@ export function App() {
   }, []);
 
   const game = path.match(/^\/g\/([A-Za-z0-9_-]+)$/);
+  // A finished game's archive, and /stack/N for one stack of it.
+  const archive = path.match(/^\/g\/([A-Za-z0-9_-]+)\/view(?:\/stack\/([1-9][0-9]*))?$/);
   if (path === "/debug/draw") return <DebugDraw />;
   return (
     <main>
@@ -33,6 +36,12 @@ export function App() {
         <GameScreen key={game[1]} gameId={game[1]} />
       ) : path === "/admin" ? (
         <AdminIndex />
+      ) : archive ? (
+        <ArchiveScreen
+          key={archive[1]}
+          gameId={archive[1]}
+          stack={archive[2] === undefined ? null : Number(archive[2]) - 1}
+        />
       ) : path === "/debug" ? (
         <DebugIndex />
       ) : path === "/debug/drawing" ? (

@@ -62,6 +62,7 @@ async function claimCode(env: Env, gameId: string, expiresAt: number): Promise<s
 
 const GAME_ID = "[A-Za-z0-9_-]{22}";
 const SOCKET_PATH = new RegExp(`^/api/games/(${GAME_ID})/ws$`);
+const ARCHIVE_PATH = new RegExp(`^/api/games/(${GAME_ID})/archive$`);
 const CODE_PATH = /^\/api\/codes\/([^/]+)$/;
 
 export default {
@@ -94,6 +95,11 @@ export default {
       const id = isCode(code) ? await env.CODES.get(env.CODES.idFromName(code)).lookup() : null;
       if (!id) return new Response("No game has that code", { status: 404 });
       return Response.json({ id });
+    }
+
+    const archive = url.pathname.match(ARCHIVE_PATH);
+    if (archive && request.method === "GET") {
+      return Response.json(await env.GAMES.get(env.GAMES.idFromName(archive[1])).archive());
     }
 
     const socket = url.pathname.match(SOCKET_PATH);
