@@ -22,7 +22,7 @@
   // The admin page and API are behind Cloudflare Access. The Worker also
   // checks Access's token on /api/admin, against these. See the README.
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "",
+    "ACCESS_TEAM_DOMAIN": "restless-leaf-8691.cloudflareaccess.com",
     "ACCESS_AUD": "aab76c4a8cec79eb3f223ce3a2c8be52d48267f97bbce52e16878355d2486a81"
   },
   "migrations": [
@@ -47,7 +47,7 @@
     },
     // Vars aren't inherited either.
     "vars": {
-      "ACCESS_TEAM_DOMAIN": "",
+      "ACCESS_TEAM_DOMAIN": "restless-leaf-8691.cloudflareaccess.com",
       "ACCESS_AUD": "aab76c4a8cec79eb3f223ce3a2c8be52d48267f97bbce52e16878355d2486a81"
     }
   }

@@ -194,15 +194,16 @@ also checks the token Access attaches (the `Cf-Access-Jwt-Assertion`
 header), so the API stays closed if the Access policy is ever removed. With
 the vars below unset, `/api/admin/*` always answers 403.
 
-To set it up:
+It is set up for the `restless-leaf-8691` team. To set it up again:
 
 1. In the Cloudflare dashboard, open **Zero Trust** and enable it with a team
    name and the Free plan. The team domain is then
    `<team>.cloudflareaccess.com`.
 2. Under **Access → Applications**, add a **Self-hosted** application with
-   two destinations: `pictophone.yt-cf1.workers.dev/admin` and
-   `pictophone.yt-cf1.workers.dev/api/admin`. To cover Previews too, add the
-   same paths on `*-pictophone.yt-cf1.workers.dev`.
+   two destinations: `pictophone.app/admin` and `pictophone.app/api/admin`.
+   To use the admin page on Previews too, add the same paths on
+   `*-pictophone.yt-cf1.workers.dev`. On any hostname Access doesn't cover,
+   `/api/admin` answers 403, because the Worker finds no Access token.
 3. Give it an **Allow** policy for the emails of the admins.
 4. Copy the application's **Audience (AUD) tag** from its settings, and put it
    and the team domain in `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN` in
