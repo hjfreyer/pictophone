@@ -1,0 +1,27 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  // The admin site, a Worker of its own at admin.pictophone.app. The whole
+  // Worker is behind Cloudflare Access (Worker-level, "All traffic"), so every
+  // way of reaching it needs sign-in. See the README.
+  "name": "pictophone-admin",
+  "main": "index.ts",
+  "compatibility_date": "2026-11-01",
+  "routes": [{ "pattern": "admin.pictophone.app", "custom_domain": true }],
+  // Only the custom domain. Previews would read production's games, since
+  // the binding below names the production Worker.
+  "workers_dev": false,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [
+      // The game Worker's index of games, the same object it writes to.
+      { "name": "INDEX", "class_name": "GameIndex", "script_name": "pictophone" }
+    ]
+  },
+  "vars": {
+    "GAME_ORIGIN": "https://pictophone.app"
+  },
+  // `wrangler dev` acts as if Access had signed this user in.
+  "access": {
+    "dev": { "aud": "dev", "identity": { "email": "dev@localhost" } }
+  }
+}
