@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { ArchiveScreen } from "./Archive";
+import { DebugCaption } from "./DebugCaption";
 import { DebugDraw } from "./DebugDraw";
 import { DebugDrawing } from "./DebugDrawing";
 import { DebugIndex } from "./DebugIndex";
@@ -24,7 +25,9 @@ export function App() {
   const game = path.match(/^\/g\/([A-Za-z0-9_-]+)$/);
   // A finished game's archive, and /stack/N for one stack of it.
   const archive = path.match(/^\/g\/([A-Za-z0-9_-]+)\/view(?:\/stack\/([1-9][0-9]*))?$/);
+  // These two are rounds of play, which take over the whole screen.
   if (path === "/debug/draw") return <DebugDraw />;
+  if (path === "/debug/caption") return <DebugCaption />;
   return (
     <main>
       <h1>

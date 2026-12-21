@@ -5,7 +5,10 @@ import { drawStrokes, fitCanvas } from "./canvas";
 /** Minimum distance between recorded points, in canvas units. */
 const MIN_STEP = 3;
 
-/** A canvas to draw on with two pens. No eraser, no undo. */
+/**
+ * A canvas to draw on with two pens. No eraser, no undo. Made for a
+ * PlayScreen: the canvas takes whatever room is left above the pens.
+ */
 export function DrawingPad({
   colors,
   onSubmit,
@@ -16,6 +19,8 @@ export function DrawingPad({
   const ref = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const current = useRef<Stroke | null>(null);
+  /** The pointer drawing the current stroke. */
+  const drawingPointer = useRef<number | null>(null);
   const [pen, setPen] = useState(0);
   const [empty, setEmpty] = useState(true);
   const [full, setFull] = useState(false);
@@ -56,8 +61,12 @@ export function DrawingPad({
   }
 
   function down(event: React.PointerEvent) {
+    // One stroke at a time: a second finger or a resting palm is ignored
+    // rather than joined to the stroke being drawn.
+    if (drawingPointer.current !== null || event.button !== 0) return;
     if (submitted || pointCount() >= MAX_DRAWING_POINTS) return;
     ref.current!.setPointerCapture(event.pointerId);
+    drawingPointer.current = event.pointerId;
     current.current = { color: colors[pen], points: toCanvas(event) };
     strokes.current.push(current.current);
     setEmpty(false);
@@ -66,7 +75,7 @@ export function DrawingPad({
 
   function move(event: React.PointerEvent) {
     const stroke = current.current;
-    if (!stroke) return;
+    if (!stroke || event.pointerId !== drawingPointer.current) return;
     if (pointCount() >= MAX_DRAWING_POINTS) {
       current.current = null;
       setFull(true);
@@ -79,21 +88,27 @@ export function DrawingPad({
     paint();
   }
 
-  function up() {
+  function up(event: React.PointerEvent) {
+    if (event.pointerId !== drawingPointer.current) return;
+    drawingPointer.current = null;
     current.current = null;
   }
 
   return (
     <>
-      <canvas
-        ref={ref}
-        className="drawing pad"
-        onPointerDown={down}
-        onPointerMove={move}
-        onPointerUp={up}
-        onPointerCancel={up}
-      />
-      <div className="actions">
+      <div className="play-stage">
+        <canvas
+          ref={ref}
+          className="drawing pad"
+          onPointerDown={down}
+          onPointerMove={move}
+          onPointerUp={up}
+          onPointerCancel={up}
+          onLostPointerCapture={up}
+        />
+      </div>
+      {full && <p className="play-note">That's as much detail as a drawing can hold.</p>}
+      <div className="play-bar">
         <div className="pens">
           {colors.map((color, i) => (
             <button
@@ -117,7 +132,6 @@ export function DrawingPad({
           Done
         </button>
       </div>
-      {full && <p className="muted">That's as much detail as a drawing can hold.</p>}
     </>
   );
 }

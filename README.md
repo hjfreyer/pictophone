@@ -86,6 +86,23 @@ until they come back.
 - A drawing is stored as its list of strokes, not as an image, so it stays
   small and sharp at any size.
 
+#### The screen
+
+A round is played mostly on phones, so its screen is built differently from
+the rest of the app: it fills the visible part of the window exactly and
+never scrolls. A stray swipe can't move the page in the middle of a stroke.
+
+- The screen is a column: a status line, the phrase if there is one, the
+  canvas, and a bar holding the pens or the caption field. The canvas takes
+  whatever height the others leave, so it is as big as each phone and each
+  phrase allow.
+- When the keyboard opens, the screen shrinks to the space above it. The
+  caption field stays just above the keyboard and the drawing being captioned
+  gets smaller, rather than sliding out of view.
+- The caption field doesn't open the keyboard by itself when there is a
+  drawing to look at: the player sees it at full size first.
+- The page logo is left off, to give the canvas the room.
+
 ### 4. Review
 
 Once the last round is in, each player sees their own stack, the one that
@@ -203,6 +220,12 @@ Other branches deploy as Previews at
 Durable Objects, so playing a preview never touches production games.
 Deploying from a Claude Code cloud session doesn't work: its proxy replaces
 the credentials Wrangler uses to upload static assets.
+
+Under `/debug` are pages for trying parts of the UI by hand, with nothing
+saved. `/debug/draw` and `/debug/caption` are a drawing round and a caption
+round on their own, for checking how the play screen behaves on a real phone,
+above all when the keyboard opens. Their status line shows the window's size
+and the visible part of it as the browser reports them.
 
 ```sh
 npm install

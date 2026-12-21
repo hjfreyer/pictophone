@@ -14,7 +14,7 @@ function circle(cx: number, cy: number, r: number, steps = 40): number[] {
 }
 
 /** A house under the sun, in two pens, reaching all four edges of the canvas. */
-const TEST_DRAWING: Stroke[] = [
+export const TEST_DRAWING: Stroke[] = [
   // Frame, to check nothing is cropped.
   { color: BLUE, points: [0, 0, CANVAS_WIDTH, 0, CANVAS_WIDTH, CANVAS_HEIGHT, 0, CANVAS_HEIGHT, 0, 0] },
   { color: ORANGE, points: circle(580, 170, 90) },
