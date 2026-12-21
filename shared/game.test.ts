@@ -280,10 +280,16 @@ describe("another round", () => {
     expect(() => followUp({ ...game, nextGameId: "x" }, "a", "y", random)).toThrow(/already/);
   });
 
-  it("tells everyone where it is, and their name to join with", () => {
+  it("tells everyone where it is, their name to join with, and what to remember", () => {
     const game = over("a", "b");
-    expect(viewFor(game, "b")).toEqual({ phase: "done", nextGameId: null, isAdmin: false, name: "B" });
-    expect(viewFor({ ...game, nextGameId: "x" }, "a")).toEqual({ phase: "done", nextGameId: "x", isAdmin: true, name: "A" });
+    expect(viewFor(game, "b")).toMatchObject({ phase: "done", nextGameId: null, isAdmin: false, name: "B" });
+    expect(viewFor({ ...game, nextGameId: "x" }, "a")).toMatchObject({ phase: "done", nextGameId: "x", isAdmin: true, name: "A" });
+    // And, for their history of games, who played and the phrase they started with.
+    const view = viewFor(game, "b");
+    expect(view).toMatchObject({ players: ["A", "B"] });
+    const first = game.stacks[1][0];
+    expect(first.kind).toBe("caption");
+    expect(view).toMatchObject({ phrase: first.kind === "caption" ? first.text : null });
   });
 });
 

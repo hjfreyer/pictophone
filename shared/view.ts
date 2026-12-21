@@ -68,6 +68,10 @@ export type View =
       isAdmin: boolean;
       /** This player's name, to join the next game with. */
       name: string;
+      /** Everyone who played, in seating order: for this player's history of games. */
+      players: string[];
+      /** The phrase that started this player's own stack, if it is a caption. */
+      phrase: string | null;
     };
 
 export type ServerMessage = { type: "view"; view: View } | { type: "error"; message: string };
@@ -141,11 +145,14 @@ export function viewFor(game: Game | null, playerId: string): View {
     };
   }
 
+  const first = game.stacks[seat][0];
   return {
     phase: "done",
     nextGameId: game.nextGameId,
     isAdmin: playerId === game.adminId,
     name: name(seat),
+    players: game.players.map((p) => p.name),
+    phrase: first?.kind === "caption" ? first.text : null,
   };
 }
 

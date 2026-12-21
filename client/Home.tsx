@@ -2,6 +2,8 @@ import { useState } from "react";
 import { CODE_LENGTH, isCode, normalizeCode } from "../shared/code";
 import { createGame } from "./api";
 import { navigate } from "./App";
+import { type PastGame, pastGames } from "./history";
+import { Link } from "./Stack";
 
 export function Home() {
   const [creating, setCreating] = useState(false);
@@ -88,6 +90,46 @@ export function Home() {
         </div>
         {error && <div className="error">{error}</div>}
       </div>
+      <History />
     </>
   );
+}
+
+/** The games this browser has played to the end, each linking to its stacks. */
+function History() {
+  const [games] = useState(pastGames);
+  if (games.length === 0) return null;
+  return (
+    <>
+      <h2>Your games</h2>
+      <ul className="archive">
+        {games.map((g) => (
+          <li key={g.gameId}>
+            <Link to={`/g/${g.gameId}/view`}>
+              <span className="owner">{formatDate(g.finishedAt)}</span>
+              <span>{withOthers(g)}</span>
+              {g.phrase && <span className="muted">You started with “{g.phrase}”</span>}
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+function formatDate(ms: number): string {
+  const date = new Date(ms);
+  const sameYear = date.getFullYear() === new Date().getFullYear();
+  return date.toLocaleDateString(undefined, {
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+    year: sameYear ? undefined : "numeric",
+  });
+}
+
+function withOthers(game: PastGame): string {
+  const others = game.players.filter((p) => p !== game.name);
+  if (others.length <= 1) return `With ${others.join("")}`;
+  return `With ${others.slice(0, -1).join(", ")} and ${others[others.length - 1]}`;
 }
