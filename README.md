@@ -191,6 +191,17 @@ player ID and keeps it in local storage. Reconnecting with the same ID resumes
 the same seat, so a refresh or a dropped connection loses nothing. The admin
 is simply the player ID that created the game.
 
+### History
+
+Each browser also keeps, in local storage, a list of the games it played to
+the end: the game ID, when it finished, the player's name, everyone who
+played, and the phrase that started the player's own stack. The client adds a
+game the first time it shows that game's final screen; the `done` view
+carries the players and the phrase for this. The outer lobby lists these
+games under **Your games**, newest first, each linking to its archive. The
+list keeps the 200 most recent games. Since there are no accounts, it is the
+only record of a player's past games, and it stays with that browser.
+
 ### Storage
 
 Game state lives in the Durable Object's built-in storage: players, seating

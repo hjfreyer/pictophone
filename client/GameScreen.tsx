@@ -4,6 +4,7 @@ import type { View } from "../shared/view";
 import { createGame } from "./api";
 import { navigate } from "./App";
 import { CaptionRound, DrawingRound, PlayMessage, PlayScreen } from "./Play";
+import { recordGame } from "./history";
 import { EntryCard, Link, Stack } from "./Stack";
 import { useGame } from "./useGame";
 import { useWakeLock } from "./useWakeLock";
@@ -73,6 +74,17 @@ type JoinState = { join: string };
 function Done({ view, gameId }: { view: Extract<View, { phase: "done" }>; gameId: string }) {
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Keep the game in this browser's history, to find its stacks again later.
+  useEffect(() => {
+    recordGame({
+      gameId,
+      finishedAt: Date.now(),
+      name: view.name,
+      players: view.players,
+      phrase: view.phrase,
+    });
+  }, [gameId]);
 
   async function anotherRound() {
     setCreating(true);
