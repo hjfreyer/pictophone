@@ -4,12 +4,12 @@ function escape(text: string): string {
   return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 }
 
-/** The admin page: every game, newest first, linking to each on the game site. */
+/** The admin page: every game, newest first, linking to each one's view on the game site. */
 export function renderGames(games: GameListing[], gameOrigin: string, email: string): string {
   const rows = games
     .map((game) => {
       const created = new Date(game.createdAt).toISOString().replace("T", " ").slice(0, 16);
-      const url = `${gameOrigin}/g/${encodeURIComponent(game.id)}`;
+      const url = `${gameOrigin}/g/${encodeURIComponent(game.id)}/view`;
       return `<li><a href="${escape(url)}">${created} UTC</a> <code>${escape(game.id)}</code></li>`;
     })
     .join("\n");
