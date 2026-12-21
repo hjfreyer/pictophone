@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CODE_LENGTH, isCode, normalizeCode } from "../shared/code";
+import { createGame } from "./api";
 import { navigate } from "./App";
-import { playerId } from "./identity";
 
 export function Home() {
   const [creating, setCreating] = useState(false);
@@ -14,16 +14,9 @@ export function Home() {
     setCreating(true);
     setError(null);
     try {
-      const response = await fetch("/api/games", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ playerId: playerId() }),
-      });
-      if (!response.ok) throw new Error(await response.text());
-      const { id } = (await response.json()) as { id: string };
-      navigate(`/g/${id}`);
-    } catch {
-      setError("Couldn't create a game. Try again.");
+      navigate(`/g/${await createGame()}`);
+    } catch (e) {
+      setError((e as Error).message);
       setCreating(false);
     }
   }

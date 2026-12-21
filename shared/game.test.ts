@@ -5,6 +5,7 @@ import {
   GameError,
   type Stroke,
   apply,
+  followUp,
   kindForRound,
   newGame,
   parseAction,
@@ -235,6 +236,39 @@ describe("show and tell", () => {
   });
 });
 
+describe("another round", () => {
+  function over(...ids: string[]): Game {
+    let game = act(finished(...ids), ids[0], { type: "present" });
+    while (game.phase === "show") {
+      game = act(game, game.players[game.reveal.stack].id, { type: "next" });
+    }
+    return game;
+  }
+
+  it("records the next game and seats the host under the same name, with new pens", () => {
+    const game = over("a", "b");
+    const { game: after, host } = followUp(game, "a", "x", random);
+    expect(after.nextGameId).toBe("x");
+    expect(host).toMatchObject({ id: "a", name: "A" });
+    expect(host.colors).not.toEqual(game.players[0].colors);
+    const next = newGame("a", null, [host]);
+    expect(viewFor(next, "a")).toMatchObject({ phase: "lobby", you: 0, isAdmin: true });
+  });
+
+  it("is only for the host, once the game is over, and only once", () => {
+    expect(() => followUp(finished("a", "b"), "a", "x", random)).toThrow(/isn't over/);
+    const game = over("a", "b");
+    expect(() => followUp(game, "b", "x", random)).toThrow(/Only the host/);
+    expect(() => followUp({ ...game, nextGameId: "x" }, "a", "y", random)).toThrow(/already/);
+  });
+
+  it("tells everyone where it is, and their name to join with", () => {
+    const game = over("a", "b");
+    expect(viewFor(game, "b")).toEqual({ phase: "done", nextGameId: null, isAdmin: false, name: "B" });
+    expect(viewFor({ ...game, nextGameId: "x" }, "a")).toEqual({ phase: "done", nextGameId: "x", isAdmin: true, name: "A" });
+  });
+});
+
 describe("views", () => {
   it("shows a player only the entry they are responding to", () => {
     let game = started("a", "b", "c");
@@ -272,6 +306,7 @@ describe("parseAction", () => {
   it("accepts well-formed actions and rejects others", () => {
     expect(parseAction({ type: "next", extra: 1 })).toEqual({ type: "next" });
     expect(parseAction({ type: "present" })).toEqual({ type: "present" });
+    expect(() => parseAction({ type: "again" })).toThrow(GameError);
     expect(parseAction({ type: "caption", text: "x" })).toEqual({ type: "caption", text: "x" });
     expect(() => parseAction({ type: "caption" })).toThrow(GameError);
     expect(() => parseAction({ type: "drawing", strokes: [{ color: "#000", points: ["1"] }] })).toThrow(

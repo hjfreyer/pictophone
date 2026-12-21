@@ -1,5 +1,6 @@
-import { CODE_LIFETIME_MS, isCode, normalizeCode, randomCode } from "../shared/code";
+import { isCode, normalizeCode } from "../shared/code";
 import type { CodeSlot } from "./codes";
+import { createGame } from "./create";
 import type { GameIndex } from "./games";
 import { type GameRoom, isPlayerId } from "./room";
 
@@ -13,38 +14,12 @@ export interface Env {
   INDEX: DurableObjectNamespace<GameIndex>;
 }
 
-function gameIndex(env: Env): DurableObjectStub<GameIndex> {
-  return env.INDEX.get(env.INDEX.idFromName("all"));
-}
-
-/** 128 random bits, base64url: 22 characters, not practically guessable. */
-function newGameId(): string {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return btoa(String.fromCharCode(...bytes))
-    .replace(/\+/g, "-")
-    .replace(/\//g, "_")
-    .replace(/=+$/, "");
-}
-
-/** Uniform in [0, 1), from the crypto RNG. */
-function secureRandom(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32;
-}
-
-/**
- * Claim a free short code for a game. Codes are random, so with few games
- * running the first try almost always works. If every try collides, the game
- * goes without a code and is shared by link only.
- */
-async function claimCode(env: Env, gameId: string, expiresAt: number): Promise<string | null> {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    const code = randomCode(secureRandom);
-    if (await env.CODES.get(env.CODES.idFromName(code)).claim(gameId, expiresAt)) return code;
-  }
-  return null;
-}
 
 const GAME_ID = "[A-Za-z0-9_-]{22}";
+
+function isGameId(id: unknown): id is string {
+  return typeof id === "string" && new RegExp(`^${GAME_ID}$`).test(id);
+}
 const SOCKET_PATH = new RegExp(`^/api/games/(${GAME_ID})/ws$`);
 const ARCHIVE_PATH = new RegExp(`^/api/games/(${GAME_ID})/archive$`);
 const CODE_PATH = /^\/api\/codes\/([^/]+)$/;
@@ -54,15 +29,20 @@ export default {
     const url = new URL(request.url);
 
     if (url.pathname === "/api/games" && request.method === "POST") {
-      const body = await request.json().catch(() => null);
-      const adminId = (body as { playerId?: unknown } | null)?.playerId;
+      // previousGameId, if given, makes the new game another round of that one.
+      const body = (await request.json().catch(() => null)) as {
+        playerId?: unknown;
+        previousGameId?: unknown;
+      } | null;
+      const adminId = body?.playerId;
       if (!isPlayerId(adminId)) return new Response("Bad player ID", { status: 400 });
-      const id = newGameId();
-      const expiresAt = Date.now() + CODE_LIFETIME_MS;
-      const code = await claimCode(env, id, expiresAt);
-      await env.GAMES.get(env.GAMES.idFromName(id)).create(id, adminId, code, expiresAt);
-      await gameIndex(env).add(id, Date.now());
-      return Response.json({ id, code });
+      const previousGameId = body?.previousGameId ?? null;
+      if (previousGameId !== null && !isGameId(previousGameId)) {
+        return new Response("Bad previous game ID", { status: 400 });
+      }
+      const result = await createGame(env, adminId, previousGameId);
+      if ("error" in result) return new Response(result.error, { status: 409 });
+      return Response.json(result);
     }
 
     const lookup = url.pathname.match(CODE_PATH);

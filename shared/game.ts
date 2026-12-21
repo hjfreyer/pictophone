@@ -48,6 +48,8 @@ export type Game = {
   round: number;
   /** During show and tell: the stack being shown, and its last revealed entry. */
   reveal: { stack: number; entry: number };
+  /** Once over: the game the host set up for another round, if any. */
+  nextGameId: string | null;
 };
 
 export type Action =
@@ -62,15 +64,20 @@ export type Action =
 /** A rejected action. The message is shown to the player who sent it. */
 export class GameError extends Error {}
 
-export function newGame(adminId: string, code: string | null = null): Game {
+export function newGame(
+  adminId: string,
+  code: string | null = null,
+  players: Player[] = [],
+): Game {
   return {
     adminId,
     code,
     phase: "lobby",
-    players: [],
+    players,
     stacks: [],
     round: 0,
     reveal: { stack: 0, entry: 0 },
+    nextGameId: null,
   };
 }
 
@@ -208,6 +215,25 @@ function next(game: Game, seat: number): Game {
     return { ...game, reveal: { stack: stack + 1, entry: 0 } };
   }
   return { ...game, phase: "done" };
+}
+
+/**
+ * Record that the game `nextGameId` follows this one, for another round.
+ * Only the host can make one, once the game is over, and only one. Returns
+ * the updated game and the host to seat in the new one, under the same name
+ * with new pens.
+ */
+export function followUp(
+  game: Game,
+  playerId: string,
+  nextGameId: string,
+  random: () => number,
+): { game: Game; host: Player } {
+  if (game.phase !== "done") throw new GameError("The game isn't over yet.");
+  if (playerId !== game.adminId) throw new GameError("Only the host can start another round.");
+  if (game.nextGameId) throw new GameError("Another round has already been set up.");
+  const host = game.players[seatOf(game, playerId)];
+  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random) } };
 }
 
 function checkCaption(raw: string): string {
