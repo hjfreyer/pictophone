@@ -51,7 +51,9 @@ The waiting room for one game, at `/g/GAME_ID`.
 - Everyone sees the list of players who have joined, updating live.
 - The player who created the game is its **admin**. Only the admin can press
   **Start**, and only once there are at least two players. Starting fixes
-  the player list and the seating order for the rest of the game.
+  the player list and the seating order for the rest of the game: the admin
+  sits first and everyone else in a random order, so a group playing again
+  passes to different people.
 
 Someone who opens the link after the game has started can't join. They are
 told the game is in progress.
