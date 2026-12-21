@@ -51,7 +51,9 @@ The waiting room for one game, at `/g/GAME_ID`.
 - Everyone sees the list of players who have joined, updating live.
 - The player who created the game is its **admin**. Only the admin can press
   **Start**, and only once there are at least two players. Starting fixes
-  the player list and the seating order for the rest of the game.
+  the player list and the seating order for the rest of the game: the admin
+  sits first and everyone else in a random order, so a group playing again
+  passes to different people.
 
 Someone who opens the link after the game has started can't join. They are
 told the game is in progress.
@@ -103,6 +105,14 @@ The group reviews the stacks together. Every screen shows the same thing.
 - The player who started a stack controls the reveal for it: next entry, then
   on to the next stack.
 - After the last stack the game is over and stays on a final screen.
+- On that screen the host has a **Start another round** button. It makes a
+  new game, in its inner lobby, with the host already joined under the same
+  name, and takes the host there. The finished game records the new game's
+  ID.
+- While that new game is still in its lobby, everyone else's final screen
+  shows an **Another round?** link, which takes them there and joins them
+  with the same name. The final screen keeps a connection to the new game as
+  well as the old one, so the link goes away when the new game starts.
 
 ## Architecture
 
@@ -119,6 +129,17 @@ The game is a single-page app talking to Cloudflare Workers.
 
 Because one Durable Object owns each game and handles one message at a time,
 actions are applied in a definite order with no locking.
+
+### Another round
+
+Both new games and another round are made by `POST /api/games`. For another
+round the request also names the `previousGameId`. The Worker picks the new
+game's ID, then asks the previous game's `GameRoom` to record it as the
+follow-up. That object checks that the game is over, that the request comes
+from its host and that it has no follow-up yet, and records the ID in the
+same step, so two requests can't both make one. It returns the host, whom the
+new game seats under the same name. If making the new game then fails, the
+previous game forgets the ID, so the host can try again.
 
 ### Short codes
 
@@ -231,5 +252,4 @@ Left out of the MVP on purpose:
   be browsed freely by anyone with the link.
 - **Absent players:** letting the group skip someone who has left, or a round
   timer.
-- **Play again:** a rematch with the same group.
 - **Retention:** deleting old games.

@@ -5,6 +5,7 @@ import {
   GameError,
   type Stroke,
   apply,
+  followUp,
   kindForRound,
   newGame,
   parseAction,
@@ -72,6 +73,20 @@ describe("lobby", () => {
     game = act(game, "a", { type: "start" });
     expect(game.phase).toBe("play");
     expect(() => act(game, "d", { type: "join", name: "D" })).toThrow(/started/);
+  });
+
+  it("seats the host first and shuffles everyone else", () => {
+    const orders = new Set<string>();
+    for (let i = 0; i < 20; i++) {
+      let game = newGame("c");
+      for (const id of ["a", "b", "c", "d", "e"]) game = act(game, id, { type: "join", name: id });
+      game = act(game, "c", { type: "start" });
+      const order = game.players.map((p) => p.id).join("");
+      expect(order[0]).toBe("c");
+      expect([...order].sort().join("")).toBe("abcde");
+      orders.add(order);
+    }
+    expect(orders.size).toBeGreaterThan(1);
   });
 
   it("plays a whole game with two players", () => {
@@ -200,9 +215,11 @@ describe("review", () => {
 describe("show and tell", () => {
   it("reveals each stack one entry at a time, controlled by its owner", () => {
     let game = act(finished("a", "b", "c"), "a", { type: "present" });
-    expect(() => act(game, "b", { type: "next" })).toThrow(/controls/);
+    // Seats were shuffled at the start: the stacks go in seating order.
+    const [first, second, third] = game.players.map((p) => p.id);
+    expect(() => act(game, second, { type: "next" })).toThrow(/controls/);
     const seen: [number, number][] = [[game.reveal.stack, game.reveal.entry]];
-    for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c"]) {
+    for (const owner of [first, first, first, second, second, second, third, third]) {
       game = act(game, owner, { type: "next" });
       seen.push([game.reveal.stack, game.reveal.entry]);
     }
@@ -211,27 +228,62 @@ describe("show and tell", () => {
       [1, 0], [1, 1], [1, 2],
       [2, 0], [2, 1], [2, 2],
     ]);
-    game = act(game, "c", { type: "next" });
+    game = act(game, third, { type: "next" });
     expect(game.phase).toBe("done");
   });
 
   it("opens an archive of every stack in full once it's over", () => {
     let game = act(finished("a", "b", "c"), "a", { type: "present" });
     expect(archiveFor(game)).toEqual({ status: "unfinished" });
-    for (const owner of ["a", "a", "a", "b", "b", "b", "c", "c", "c"]) {
-      game = act(game, owner, { type: "next" });
+    // Seats were shuffled at the start: the stacks go in seating order.
+    const [first, second, third] = game.players;
+    for (const owner of [first, first, first, second, second, second, third, third, third]) {
+      game = act(game, owner.id, { type: "next" });
     }
     const archive = archiveFor(game);
     if (archive.status !== "done") throw new Error();
-    expect(archive.stacks.map((s) => s.owner)).toEqual(["A", "B", "C"]);
+    expect(archive.stacks.map((s) => s.owner)).toEqual([first.name, second.name, third.name]);
     expect(archive.stacks[1].entries.map((e) => [e.kind, e.author])).toEqual([
-      ["caption", "B"],
-      ["drawing", "C"],
-      ["caption", "A"],
+      ["caption", second.name],
+      ["drawing", third.name],
+      ["caption", first.name],
     ]);
     expect(JSON.stringify(archive)).not.toMatch(/"[abc]"/);
     expect(archiveFor(null)).toEqual({ status: "missing" });
     expect(archiveFor(started("a", "b"))).toEqual({ status: "unfinished" });
+  });
+});
+
+describe("another round", () => {
+  function over(...ids: string[]): Game {
+    let game = act(finished(...ids), ids[0], { type: "present" });
+    while (game.phase === "show") {
+      game = act(game, game.players[game.reveal.stack].id, { type: "next" });
+    }
+    return game;
+  }
+
+  it("records the next game and seats the host under the same name, with new pens", () => {
+    const game = over("a", "b");
+    const { game: after, host } = followUp(game, "a", "x", random);
+    expect(after.nextGameId).toBe("x");
+    expect(host).toMatchObject({ id: "a", name: "A" });
+    expect(host.colors).not.toEqual(game.players[0].colors);
+    const next = newGame("a", null, [host]);
+    expect(viewFor(next, "a")).toMatchObject({ phase: "lobby", you: 0, isAdmin: true });
+  });
+
+  it("is only for the host, once the game is over, and only once", () => {
+    expect(() => followUp(finished("a", "b"), "a", "x", random)).toThrow(/isn't over/);
+    const game = over("a", "b");
+    expect(() => followUp(game, "b", "x", random)).toThrow(/Only the host/);
+    expect(() => followUp({ ...game, nextGameId: "x" }, "a", "y", random)).toThrow(/already/);
+  });
+
+  it("tells everyone where it is, and their name to join with", () => {
+    const game = over("a", "b");
+    expect(viewFor(game, "b")).toEqual({ phase: "done", nextGameId: null, isAdmin: false, name: "B" });
+    expect(viewFor({ ...game, nextGameId: "x" }, "a")).toEqual({ phase: "done", nextGameId: "x", isAdmin: true, name: "A" });
   });
 });
 
@@ -257,7 +309,7 @@ describe("views", () => {
     views.push(viewFor(game, "secret-b"));
     game = act(game, "secret-a", { type: "present" });
     views.push(viewFor(game, "secret-b"));
-    for (let i = 0; i < 9; i++) game = act(game, `secret-${"abc"[Math.floor(i / 3)]}`, { type: "next" });
+    for (let i = 0; i < 9; i++) game = act(game, game.players[Math.floor(i / 3)].id, { type: "next" });
     views.push(viewFor(game, "secret-b"));
     for (const view of views) expect(JSON.stringify(view)).not.toMatch(/secret-/);
   });
@@ -272,6 +324,7 @@ describe("parseAction", () => {
   it("accepts well-formed actions and rejects others", () => {
     expect(parseAction({ type: "next", extra: 1 })).toEqual({ type: "next" });
     expect(parseAction({ type: "present" })).toEqual({ type: "present" });
+    expect(() => parseAction({ type: "again" })).toThrow(GameError);
     expect(parseAction({ type: "caption", text: "x" })).toEqual({ type: "caption", text: "x" });
     expect(() => parseAction({ type: "caption" })).toThrow(GameError);
     expect(() => parseAction({ type: "drawing", strokes: [{ color: "#000", points: ["1"] }] })).toThrow(

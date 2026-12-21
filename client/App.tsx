@@ -7,8 +7,9 @@ import { GameScreen } from "./GameScreen";
 import { Home } from "./Home";
 import { Logo } from "./Logo";
 
-export function navigate(path: string): void {
-  history.pushState(null, "", path);
+/** Go to a path within the app. `state` is kept in the history entry, as history.state. */
+export function navigate(path: string, state: unknown = null): void {
+  history.pushState(state, "", path);
   dispatchEvent(new PopStateEvent("popstate"));
 }
 

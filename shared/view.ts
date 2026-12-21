@@ -57,7 +57,18 @@ export type View =
       entries: ShownEntry[];
       canAdvance: boolean;
     }
-  | { phase: "done" };
+  | {
+      phase: "done";
+      /**
+       * The game the host set up for another round, or null. It may have
+       * started since: the client watches it to know whether it can be joined.
+       */
+      nextGameId: string | null;
+      /** Whether this player is the host, who can start another round. */
+      isAdmin: boolean;
+      /** This player's name, to join the next game with. */
+      name: string;
+    };
 
 export type ServerMessage = { type: "view"; view: View } | { type: "error"; message: string };
 
@@ -130,7 +141,12 @@ export function viewFor(game: Game | null, playerId: string): View {
     };
   }
 
-  return { phase: "done" };
+  return {
+    phase: "done",
+    nextGameId: game.nextGameId,
+    isAdmin: playerId === game.adminId,
+    name: name(seat),
+  };
 }
 
 export type ArchivedStack = { owner: string; entries: ShownEntry[] };

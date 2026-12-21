@@ -1,6 +1,11 @@
 import { DurableObject } from "cloudflare:workers";
 import type { Env } from "./index";
 
+/** The one GameIndex instance. */
+export function gameIndex(env: Env): DurableObjectStub<GameIndex> {
+  return env.INDEX.get(env.INDEX.idFromName("all"));
+}
+
 export type GameListing = { id: string; createdAt: number };
 
 /**

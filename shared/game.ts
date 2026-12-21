@@ -40,7 +40,7 @@ export type Game = {
   /** The short code that finds this game while it gathers players, or null once it's freed. */
   code: string | null;
   phase: Phase;
-  /** In joining order, which is also the seating order once the game starts. */
+  /** In joining order; from the start, in seating order: the host first, then the rest shuffled. */
   players: Player[];
   /** stacks[i] was started by players[i]. Entries alternate caption, drawing, caption... */
   stacks: Entry[][];
@@ -48,6 +48,8 @@ export type Game = {
   round: number;
   /** During show and tell: the stack being shown, and its last revealed entry. */
   reveal: { stack: number; entry: number };
+  /** Once over: the game the host set up for another round, if any. */
+  nextGameId: string | null;
 };
 
 export type Action =
@@ -62,15 +64,20 @@ export type Action =
 /** A rejected action. The message is shown to the player who sent it. */
 export class GameError extends Error {}
 
-export function newGame(adminId: string, code: string | null = null): Game {
+export function newGame(
+  adminId: string,
+  code: string | null = null,
+  players: Player[] = [],
+): Game {
   return {
     adminId,
     code,
     phase: "lobby",
-    players: [],
+    players,
     stacks: [],
     round: 0,
     reveal: { stack: 0, entry: 0 },
+    nextGameId: null,
   };
 }
 
@@ -114,7 +121,7 @@ export function apply(
     case "join":
       return { game: join(game, playerId, seat, action.name, random) };
     case "start":
-      return { game: start(game, playerId, seat) };
+      return { game: start(game, playerId, seat, random) };
     case "caption":
       return submit(game, seat, {
         kind: "caption",
@@ -156,15 +163,32 @@ function join(
   return { ...game, players: [...game.players, player] };
 }
 
-function start(game: Game, playerId: string, seat: number): Game {
+function start(game: Game, playerId: string, seat: number, random: () => number): Game {
   if (game.phase !== "lobby") throw new GameError("The game has already started.");
   if (playerId !== game.adminId) throw new GameError("Only the game's creator can start it.");
   if (seat < 0) throw new GameError("Join the game before starting it.");
   if (game.players.length < MIN_PLAYERS) {
     throw new GameError(`You need at least ${MIN_PLAYERS} players.`);
   }
+  // The host sits first and everyone else in a random order, so who passes
+  // to whom changes from one round to the next.
+  const others = shuffle(
+    game.players.filter((_, i) => i !== seat),
+    random,
+  );
+  const players = [game.players[seat], ...others];
   // Nobody else can join now, so the short code is freed for another game.
-  return { ...game, phase: "play", code: null, round: 0, stacks: game.players.map(() => []) };
+  return { ...game, players, phase: "play", code: null, round: 0, stacks: players.map(() => []) };
+}
+
+/** A copy of items in a uniformly random order (Fisher–Yates). */
+function shuffle<T>(items: T[], random: () => number): T[] {
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
 }
 
 function submit(game: Game, seat: number, entry: Entry): ApplyResult {
@@ -208,6 +232,25 @@ function next(game: Game, seat: number): Game {
     return { ...game, reveal: { stack: stack + 1, entry: 0 } };
   }
   return { ...game, phase: "done" };
+}
+
+/**
+ * Record that the game `nextGameId` follows this one, for another round.
+ * Only the host can make one, once the game is over, and only one. Returns
+ * the updated game and the host to seat in the new one, under the same name
+ * with new pens.
+ */
+export function followUp(
+  game: Game,
+  playerId: string,
+  nextGameId: string,
+  random: () => number,
+): { game: Game; host: Player } {
+  if (game.phase !== "done") throw new GameError("The game isn't over yet.");
+  if (playerId !== game.adminId) throw new GameError("Only the host can start another round.");
+  if (game.nextGameId) throw new GameError("Another round has already been set up.");
+  const host = game.players[seatOf(game, playerId)];
+  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random) } };
 }
 
 function checkCaption(raw: string): string {

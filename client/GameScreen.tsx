@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
 import type { View } from "../shared/view";
 import { Drawing } from "./Drawing";
+import { createGame } from "./api";
+import { navigate } from "./App";
 import { DrawingPad } from "./DrawingPad";
 import { EntryCard, Link, Stack } from "./Stack";
 import { useGame } from "./useGame";
@@ -20,15 +22,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
   );
 }
 
-function Phase({
-  view,
-  send,
-  gameId,
-}: {
-  view: View;
-  send: Send;
-  gameId: string;
-}) {
+function Phase({ view, send, gameId }: { view: View; send: Send; gameId: string }) {
   switch (view.phase) {
     case "missing":
       return (
@@ -57,25 +51,90 @@ function Phase({
     case "show":
       return <Show view={view} send={send} />;
     case "done":
-      return (
-        <div className="card">
-          <h2 style={{ marginTop: 0 }}>That's everything!</h2>
-          <p className="muted">Thanks for playing.</p>
-          <p>
-            <Link to={`/g/${gameId}/view`}>Look back over every stack</Link>
-          </p>
-          <p>
-            <a href="/">Start a new game</a>
-          </p>
-        </div>
-      );
+      return <Done view={view} gameId={gameId} />;
   }
+}
+
+/** History state on arriving at a game's lobby from the last one's "Another round?". */
+type JoinState = { join: string };
+
+function Done({ view, gameId }: { view: Extract<View, { phase: "done" }>; gameId: string }) {
+  const [creating, setCreating] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function anotherRound() {
+    setCreating(true);
+    setError(null);
+    try {
+      navigate(`/g/${await createGame(gameId)}`);
+    } catch (e) {
+      setError((e as Error).message);
+      setCreating(false);
+    }
+  }
+
+  return (
+    <div className="card">
+      <h2 style={{ marginTop: 0 }}>That's everything!</h2>
+      <p className="muted">Thanks for playing.</p>
+      <p>
+        <Link to={`/g/${gameId}/view`}>Look back over every stack</Link>
+      </p>
+      <div className="actions">
+        {view.nextGameId ? (
+          <NextRound gameId={view.nextGameId} name={view.name} />
+        ) : view.isAdmin ? (
+          <button onClick={anotherRound} disabled={creating}>
+            Start another round
+          </button>
+        ) : (
+          <span className="muted">The host can start another round.</span>
+        )}
+      </div>
+      {error && <div className="error">{error}</div>}
+      <p>
+        <a href="/">Or start a new game</a>
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A link to join another round under the same name, while it's still in its
+ * lobby. Keeps a connection to that game too, to know when it starts.
+ */
+function NextRound({ gameId, name }: { gameId: string; name: string }) {
+  const { view } = useGame(gameId);
+  if (!view || view.phase === "missing") return null;
+  if (view.phase === "closed") return <span className="muted">The next round has already started.</span>;
+  if (view.phase !== "lobby") return <a href={`/g/${gameId}`}>Back to the next round</a>;
+  return (
+    <a
+      className="button"
+      href={`/g/${gameId}`}
+      onClick={(e) => {
+        e.preventDefault();
+        navigate(`/g/${gameId}`, { join: name } satisfies JoinState);
+      }}
+    >
+      Another round?
+    </a>
+  );
 }
 
 function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: Send }) {
   const [name, setName] = useState("");
   const [copied, setCopied] = useState(false);
   const enough = view.players.length >= view.minPlayers;
+
+  // Arriving from "Another round?": join with the name from the last game.
+  // If someone has taken it meanwhile, the error shows and the form stays.
+  useEffect(() => {
+    const join = (history.state as JoinState | null)?.join;
+    if (view.you !== null || typeof join !== "string") return;
+    history.replaceState(null, "", location.href);
+    send({ type: "join", name: join });
+  }, []);
 
   return (
     <>

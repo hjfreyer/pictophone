@@ -1,5 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
-import { type Entry, type Game, GameError, apply, newGame, parseAction } from "../shared/game";
+import { type Entry, type Game, GameError, type Player, apply, followUp, newGame, parseAction } from "../shared/game";
 import { type Archive, type ServerMessage, archiveFor, viewFor } from "../shared/view";
 import type { Env } from "./index";
 
@@ -28,19 +28,54 @@ export class GameRoom extends DurableObject<Env> {
 
   /**
    * Called once by the Worker right after it picks a fresh game ID, with the
-   * short code it claimed for the game and when that claim runs out.
+   * short code it claimed for the game and when that claim runs out. Another
+   * round starts with its host already seated.
    */
   async create(
     gameId: string,
     adminId: string,
     code: string | null,
     codeExpiresAt: number,
+    players: Player[] = [],
   ): Promise<void> {
     if (this.game) throw new Error("Game already exists");
-    this.game = newGame(adminId, code);
+    this.game = newGame(adminId, code, players);
     this.gameId = gameId;
     await this.ctx.storage.put({ meta: toMeta(this.game), id: gameId });
     if (code) await this.ctx.storage.setAlarm(codeExpiresAt);
+    // The game that this one follows may already have pointed players here.
+    this.broadcast();
+  }
+
+  /**
+   * Make `nextGameId` this game's follow-up, if `playerId` may. Returns the
+   * host to seat in it, or the reason it isn't allowed. Checked and recorded
+   * in one step, so two requests can't both make one.
+   */
+  async claimFollowUp(
+    nextGameId: string,
+    playerId: string,
+  ): Promise<{ host: Player } | { error: string }> {
+    if (!this.game) return { error: "There's no game at this link." };
+    let result;
+    try {
+      result = followUp(this.game, playerId, nextGameId, Math.random);
+    } catch (e) {
+      if (e instanceof GameError) return { error: e.message };
+      throw e;
+    }
+    this.game = result.game;
+    await this.ctx.storage.put("meta", toMeta(this.game));
+    this.broadcast();
+    return { host: result.host };
+  }
+
+  /** Making the follow-up failed: let the host try again. */
+  async releaseFollowUp(nextGameId: string): Promise<void> {
+    if (this.game?.nextGameId !== nextGameId) return;
+    this.game = { ...this.game, nextGameId: null };
+    await this.ctx.storage.put("meta", toMeta(this.game));
+    this.broadcast();
   }
 
   /** Every stack, for anyone, once the game is over. */
@@ -133,8 +168,8 @@ export class GameRoom extends DurableObject<Env> {
       const [, stack, index] = key.split(":").map(Number);
       stacks[stack][index] = entry;
     }
-    // Games from before short codes have no code.
-    return { ...rest, code: rest.code ?? null, stacks };
+    // Games from before short codes have no code, and older ones no next round.
+    return { ...rest, code: rest.code ?? null, nextGameId: rest.nextGameId ?? null, stacks };
   }
 }
 
