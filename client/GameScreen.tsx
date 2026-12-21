@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Action } from "../shared/game";
 import type { View } from "../shared/view";
-import { Drawing } from "./Drawing";
 import { createGame } from "./api";
 import { navigate } from "./App";
-import { DrawingPad } from "./DrawingPad";
+import { CaptionRound, DrawingRound, PlayMessage, PlayScreen } from "./Play";
 import { EntryCard, Link, Stack } from "./Stack";
 import { useGame } from "./useGame";
 import { useWakeLock } from "./useWakeLock";
@@ -13,16 +12,31 @@ type Send = (action: Action) => void;
 
 export function GameScreen({ gameId }: { gameId: string }) {
   const { view, error, connected, send } = useGame(gameId);
-  return (
+  const notice = (
     <>
       {!connected && view && <p className="banner">Reconnecting…</p>}
       {error && <div className="error">{error}</div>}
+    </>
+  );
+  // A round of play fills the screen, so it shows the notices itself.
+  if (view?.phase === "play") return <Play view={view} send={send} notice={notice} />;
+  return (
+    <>
+      {notice}
       {view ? <Phase view={view} send={send} gameId={gameId} /> : <p className="muted">Connecting…</p>}
     </>
   );
 }
 
-function Phase({ view, send, gameId }: { view: View; send: Send; gameId: string }) {
+function Phase({
+  view,
+  send,
+  gameId,
+}: {
+  view: Exclude<View, { phase: "play" }>;
+  send: Send;
+  gameId: string;
+}) {
   switch (view.phase) {
     case "missing":
       return (
@@ -44,8 +58,6 @@ function Phase({ view, send, gameId }: { view: View; send: Send; gameId: string 
       );
     case "lobby":
       return <Lobby view={view} send={send} />;
-    case "play":
-      return <Play view={view} send={send} />;
     case "review":
       return <Review view={view} send={send} />;
     case "show":
@@ -216,74 +228,47 @@ function Lobby({ view, send }: { view: Extract<View, { phase: "lobby" }>; send: 
   );
 }
 
-function Play({ view, send }: { view: Extract<View, { phase: "play" }>; send: Send }) {
+function Play({
+  view,
+  send,
+  notice,
+}: {
+  view: Extract<View, { phase: "play" }>;
+  send: Send;
+  notice: ReactNode;
+}) {
   const { task } = view;
-  const drawingRound = useRef<HTMLDivElement>(null);
-  const drawing = task?.kind === "drawing";
-  // The canvas is sized to fit the screen with the prompt above it and the
-  // pens below, but not the page header too: scroll the header away.
-  useEffect(() => {
-    if (drawing) drawingRound.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-  }, [view.round, drawing]);
+  const status = `Round ${view.round + 1} of ${view.rounds}`;
+  if (task === null) {
+    return (
+      <PlayScreen status={status}>
+        {notice}
+        <PlayMessage>Done! Waiting for {listNames(view.waitingOn)}.</PlayMessage>
+      </PlayScreen>
+    );
+  }
+  if (task.kind === "drawing") {
+    return (
+      <PlayScreen status={status} label="Draw this">
+        {notice}
+        <DrawingRound
+          key={view.round}
+          prompt={task.prompt}
+          colors={view.colors}
+          onSubmit={(strokes) => send({ type: "drawing", strokes })}
+        />
+      </PlayScreen>
+    );
+  }
   return (
-    <>
-      <p className="muted">
-        Round {view.round + 1} of {view.rounds}
-      </p>
-      {task === null ? (
-        <div className="card">
-          <p>Done! Waiting for {listNames(view.waitingOn)}.</p>
-        </div>
-      ) : task.kind === "drawing" ? (
-        // No card around this one: its padding would come out of the canvas.
-        <div className="drawing-round" key={view.round} ref={drawingRound}>
-          <p className="muted">Draw this:</p>
-          <p className="prompt">{task.prompt}</p>
-          <DrawingPad colors={view.colors} onSubmit={(strokes) => send({ type: "drawing", strokes })} />
-        </div>
-      ) : (
-        <div className="card" key={view.round}>
-          {task.prompt === null ? (
-            <p>Write a phrase for someone else to draw.</p>
-          ) : (
-            <>
-              <p>What is this?</p>
-              <Drawing strokes={task.prompt} />
-            </>
-          )}
-          <CaptionForm onSubmit={(text) => send({ type: "caption", text })} />
-        </div>
-      )}
-    </>
-  );
-}
-
-function CaptionForm({ onSubmit }: { onSubmit: (text: string) => void }) {
-  const [text, setText] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  return (
-    <form
-      className="row"
-      style={{ marginTop: 12 }}
-      onSubmit={(e) => {
-        e.preventDefault();
-        setSubmitted(true);
-        onSubmit(text);
-      }}
-    >
-      <input
-        type="text"
-        aria-label="Caption"
-        value={text}
-        maxLength={140}
-        autoFocus
-        onChange={(e) => {
-          setText(e.target.value);
-          setSubmitted(false);
-        }}
+    <PlayScreen status={status} label={task.prompt && "What is this?"}>
+      {notice}
+      <CaptionRound
+        key={view.round}
+        drawing={task.prompt}
+        onSubmit={(text) => send({ type: "caption", text })}
       />
-      <button disabled={!text.trim() || submitted}>Done</button>
-    </form>
+    </PlayScreen>
   );
 }
 
