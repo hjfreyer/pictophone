@@ -4,6 +4,7 @@ import { DebugCaption } from "./DebugCaption";
 import { DebugDraw } from "./DebugDraw";
 import { DebugDrawing } from "./DebugDrawing";
 import { DebugIndex } from "./DebugIndex";
+import { Footer } from "./Footer";
 import { GameScreen } from "./GameScreen";
 import { Home } from "./Home";
 import { Logo } from "./Logo";
@@ -50,6 +51,8 @@ export function App() {
       ) : (
         <Home />
       )}
+      {/* A game adds its own, depending on its phase. */}
+      {!game && <Footer />}
     </main>
   );
 }
