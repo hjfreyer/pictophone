@@ -238,6 +238,19 @@
     }
     .pager-button:last-child { justify-self: end; }
     .pager-button[aria-disabled] { visibility: hidden; }
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 32px;
+      color: var(--muted);
+      font-size: 0.85rem;
+    }
+    /* Padded to make the icons easier to tap. */
+    footer a { display: flex; padding: 12px; color: inherit; }
+    footer a + a { padding-left: 0; }
+    footer a:hover { color: var(--ink); }
+    footer svg { width: 20px; height: 20px; }
   </style>
 </head>
 <body>

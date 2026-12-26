@@ -3,6 +3,7 @@ import type { Action } from "../shared/game";
 import type { View } from "../shared/view";
 import { createGame } from "./api";
 import { navigate } from "./App";
+import { Footer } from "./Footer";
 import { CaptionRound, DrawingRound, PlayMessage, PlayScreen } from "./Play";
 import { recordGame } from "./history";
 import { EntryCard, Link, Stack } from "./Stack";
@@ -25,6 +26,7 @@ export function GameScreen({ gameId }: { gameId: string }) {
     <>
       {notice}
       {view ? <Phase view={view} send={send} gameId={gameId} /> : <p className="muted">Connecting…</p>}
+      {view && view.phase !== "review" && view.phase !== "show" && <Footer />}
     </>
   );
 }
