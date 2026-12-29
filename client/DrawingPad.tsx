@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH, MAX_DRAWING_POINTS, type Stroke } from "../shared/game";
+import type { Palette } from "../shared/palette";
 import { drawStrokes, fitCanvas } from "./canvas";
 
 /** Minimum distance between recorded points, in canvas units. */
@@ -13,7 +14,7 @@ export function DrawingPad({
   colors,
   onSubmit,
 }: {
-  colors: [string, string];
+  colors: Palette;
   onSubmit: (strokes: Stroke[]) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);

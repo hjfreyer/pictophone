@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { MAX_CAPTION_LENGTH, type Stroke } from "../shared/game";
+import type { Palette } from "../shared/palette";
 import { Drawing } from "./Drawing";
 import { DrawingPad } from "./DrawingPad";
 
@@ -86,7 +87,7 @@ export function DrawingRound({
   onSubmit,
 }: {
   prompt: string;
-  colors: [string, string];
+  colors: Palette;
   onSubmit: (strokes: Stroke[]) => void;
 }) {
   return (

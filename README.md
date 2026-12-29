@@ -80,8 +80,11 @@ until they come back.
 
 #### Drawing
 
-- Each player is given two pen colours for the whole game, taken from a
-  randomly chosen complementary palette.
+- Each player is given two pen colours for the whole game. Each player's first
+  pen is the previous player's turned round the colour wheel by the golden
+  angle, which keeps the players in a game apart; the second pen is a third or
+  half a turn from the first. Lightness and saturation are random, within
+  what reads on white.
 - There is no eraser and no undo.
 - A drawing is stored as its list of strokes, not as an image, so it stays
   small and sharp at any size.

@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { randomPalette, type Stroke } from "../shared/game";
+import type { Stroke } from "../shared/game";
+import { randomPalette } from "../shared/palette";
 import { DebugViewport } from "./DebugViewport";
 import { DrawingRound, PlayScreen } from "./Play";
 
