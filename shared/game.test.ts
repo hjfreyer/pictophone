@@ -11,6 +11,7 @@ import {
   parseAction,
   stackFor,
 } from "./game";
+import { hueOf } from "./palette";
 import { archiveFor, viewFor } from "./view";
 
 /** Deterministic, but different on every call, so players get different palettes. */
@@ -56,12 +57,22 @@ describe("lobby", () => {
     expect(() => act(game, "carol", { type: "join", name: "   " })).toThrow(GameError);
   });
 
-  it("gives each player three different pen colours", () => {
+  it("gives each player two different pen colours", () => {
     const game = act(newGame("a"), "a", { type: "join", name: "A" });
     const colors = game.players[0].colors;
-    expect(colors).toHaveLength(3);
+    expect(colors).toHaveLength(2);
     for (const color of colors) expect(color).toMatch(/^#[0-9a-f]{6}$/);
-    expect(new Set(colors).size).toBe(3);
+    expect(colors[0]).not.toEqual(colors[1]);
+  });
+
+  it("turns each new player's first pen by the golden angle from the last player's", () => {
+    let game = newGame("a");
+    for (const id of ["a", "b", "c", "d", "e", "f"]) game = act(game, id, { type: "join", name: id });
+    const hues = game.players.map((p) => hueOf(p.colors[0]));
+    for (let i = 1; i < hues.length; i++) {
+      const turn = (hues[i] - hues[i - 1] + 360) % 360;
+      expect(Math.abs(turn - 137.5)).toBeLessThan(3);
+    }
   });
 
   it("only lets the admin start, with at least two players", () => {

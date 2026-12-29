@@ -1,68 +1,44 @@
-/** The three pen colours a player draws with, as #rrggbb. */
-export type Palette = [string, string, string];
+/** The two pen colours a player draws with, as #rrggbb. */
+export type Palette = [string, string];
 
-/** A colour in OKLab, where straight-line distance tracks how different two colours look. */
+/** A colour in OKLab, a space where equal steps look about equally big. */
 type Lab = [number, number, number];
 
-/** How the three hues of a palette sit around the colour wheel, in degrees from the first. */
-const SCHEMES = [
-  [0, 120, 240],
-  [0, 150, 210],
-  [0, 30, 180],
-  [0, 35, 70],
-  [0, 60, 200],
-  [0, 90, 180],
-];
+/**
+ * The golden angle, in degrees. Stepping round the colour wheel by it never
+ * lands near an earlier stop, however many steps are taken.
+ */
+const GOLDEN_ANGLE = 360 * (1 - 2 / (1 + Math.sqrt(5)));
 
-/** Each palette has a dark, a middle and a light pen, all dark enough to read on white. */
-const LIGHTNESSES = [0.42, 0.56, 0.7];
+/** How far round the wheel a player's second pen can sit from their first. */
+const SECOND_PEN = [120, 180, 240];
 
-/** How many palettes to try before keeping the one least like the others. */
-const CANDIDATES = 16;
+/** Bounds that keep a pen's line readable on a white canvas. */
+const LIGHTNESS = [0.42, 0.78];
+const CHROMA = [0.1, 0.22];
 
 /**
- * Three pen colours. Given the palettes already in the game, picks one that
- * looks as unlike them as it can.
+ * Two pen colours. The first pen's hue is the previous player's first pen
+ * turned by the golden angle, so the players in a game spread out round the
+ * colour wheel; with no previous player it is random. The second pen is a
+ * third or half a turn away, and each pen's lightness and saturation are
+ * random.
  */
-export function randomPalette(random: () => number, others: readonly string[][] = []): Palette {
-  const taken = others.map((palette) => palette.map(hexToLab));
-  let best = candidate(random);
-  if (taken.length === 0) return best;
-  let bestScore = -1;
-  for (let i = 0; i < CANDIDATES; i++) {
-    const palette = i === 0 ? best : candidate(random);
-    const labs = palette.map(hexToLab);
-    const score = Math.min(...taken.map((other) => difference(labs, other)));
-    if (score > bestScore) [best, bestScore] = [palette, score];
-  }
-  return best;
+export function randomPalette(random: () => number, previous?: readonly string[]): Palette {
+  const hue = previous ? hueOf(previous[0]) + GOLDEN_ANGLE : random() * 360;
+  const second = hue + SECOND_PEN[Math.floor(random() * SECOND_PEN.length)];
+  const pen = (h: number) => oklchToHex(between(LIGHTNESS, random), between(CHROMA, random), h);
+  return [pen(hue), pen(second)];
 }
 
-function candidate(random: () => number): Palette {
-  const hue = random() * 360;
-  const scheme = SCHEMES[Math.floor(random() * SCHEMES.length)];
-  // Which hue gets the dark pen, and which way round the other two go.
-  const turn = Math.floor(random() * 3);
-  const flip = random() < 0.5;
-  const chroma = 0.12 + random() * 0.1;
-  return [0, 1, 2].map((i) => {
-    const level = LIGHTNESSES[(flip ? 3 - i + turn : i + turn) % 3];
-    return oklchToHex(level + (random() - 0.5) * 0.06, chroma, hue + scheme[i]);
-  }) as Palette;
+/** A colour's hue, in degrees. */
+export function hueOf(hex: string): number {
+  const [, a, b] = hexToLab(hex);
+  return ((Math.atan2(b, a) * 180) / Math.PI + 360) % 360;
 }
 
-/**
- * How unlike two palettes are: how far each colour is from its nearest match
- * in the other palette, on average.
- */
-function difference(a: Lab[], b: Lab[]): number {
-  const nearest = (from: Lab[], to: Lab[]) =>
-    from.reduce((sum, c) => sum + Math.min(...to.map((d) => distance(c, d))), 0) / from.length;
-  return (nearest(a, b) + nearest(b, a)) / 2;
-}
-
-function distance(a: Lab, b: Lab): number {
-  return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function between([low, high]: number[], random: () => number): number {
+  return low + random() * (high - low);
 }
 
 function oklchToHex(lightness: number, chroma: number, hue: number): string {

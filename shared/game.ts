@@ -32,7 +32,7 @@ export type Player = {
   /** Secret: whoever presents this ID acts as this player. Never sent to other players. */
   id: string;
   name: string;
-  /** The pen colours this player draws with. */
+  /** The two pen colours this player draws with. */
   colors: Palette;
 };
 
@@ -155,7 +155,8 @@ function join(
   if (game.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
     throw new GameError("Someone already has that name.");
   }
-  const player = { id: playerId, name, colors: randomPalette(random, palettesOf(game)) };
+  const colors = randomPalette(random, game.players.at(-1)?.colors);
+  const player = { id: playerId, name, colors };
   return { ...game, players: [...game.players, player] };
 }
 
@@ -246,11 +247,7 @@ export function followUp(
   if (playerId !== game.adminId) throw new GameError("Only the host can start another round.");
   if (game.nextGameId) throw new GameError("Another round has already been set up.");
   const host = game.players[seatOf(game, playerId)];
-  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random, palettesOf(game)) } };
-}
-
-function palettesOf(game: Game): string[][] {
-  return game.players.map((p) => p.colors);
+  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random) } };
 }
 
 function checkCaption(raw: string): string {

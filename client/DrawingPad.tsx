@@ -7,7 +7,7 @@ import { drawStrokes, fitCanvas } from "./canvas";
 const MIN_STEP = 3;
 
 /**
- * A canvas to draw on with a few pens. No eraser, no undo. Made for a
+ * A canvas to draw on with two pens. No eraser, no undo. Made for a
  * PlayScreen: the canvas takes whatever room is left above the pens.
  */
 export function DrawingPad({
