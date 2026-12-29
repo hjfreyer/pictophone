@@ -12,6 +12,8 @@ export const MAX_CAPTION_LENGTH = 140;
  */
 export const CANVAS_WIDTH = 750;
 export const CANVAS_HEIGHT = 1000;
+import { randomPalette, type Palette } from "./palette";
+
 export const MAX_DRAWING_POINTS = 8000;
 
 export type Phase = "lobby" | "play" | "review" | "show" | "done";
@@ -30,8 +32,8 @@ export type Player = {
   /** Secret: whoever presents this ID acts as this player. Never sent to other players. */
   id: string;
   name: string;
-  /** The two pen colours this player draws with. */
-  colors: [string, string];
+  /** The pen colours this player draws with. */
+  colors: Palette;
 };
 
 export type Game = {
@@ -94,12 +96,6 @@ export function kindForRound(round: number): Entry["kind"] {
   return round % 2 === 0 ? "caption" : "drawing";
 }
 
-/** A pair of complementary colours, both dark enough to read on white. */
-export function randomPalette(random: () => number): [string, string] {
-  const hue = Math.floor(random() * 360);
-  return [hslToHex(hue, 0.75, 0.42), hslToHex(hue + 180, 0.75, 0.42)];
-}
-
 export type ApplyResult = {
   game: Game;
   /** Set when the action added an entry, so the caller can store just that. */
@@ -159,7 +155,7 @@ function join(
   if (game.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) {
     throw new GameError("Someone already has that name.");
   }
-  const player = { id: playerId, name, colors: randomPalette(random) };
+  const player = { id: playerId, name, colors: randomPalette(random, palettesOf(game)) };
   return { ...game, players: [...game.players, player] };
 }
 
@@ -250,7 +246,11 @@ export function followUp(
   if (playerId !== game.adminId) throw new GameError("Only the host can start another round.");
   if (game.nextGameId) throw new GameError("Another round has already been set up.");
   const host = game.players[seatOf(game, playerId)];
-  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random) } };
+  return { game: { ...game, nextGameId }, host: { ...host, colors: randomPalette(random, palettesOf(game)) } };
+}
+
+function palettesOf(game: Game): string[][] {
+  return game.players.map((p) => p.colors);
 }
 
 function checkCaption(raw: string): string {
@@ -262,7 +262,7 @@ function checkCaption(raw: string): string {
   return text;
 }
 
-function checkStrokes(strokes: Stroke[], colors: [string, string] | null): Stroke[] {
+function checkStrokes(strokes: Stroke[], colors: readonly string[] | null): Stroke[] {
   if (strokes.length === 0) throw new GameError("Draw something first.");
   let points = 0;
   for (const stroke of strokes) {
@@ -310,16 +310,4 @@ export function parseAction(data: unknown): Action {
     default:
       throw bad();
   }
-}
-
-function hslToHex(hue: number, s: number, l: number): string {
-  const a = s * Math.min(l, 1 - l);
-  const channel = (n: number) => {
-    const k = (n + hue / 30) % 12;
-    const v = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    return Math.round(v * 255)
-      .toString(16)
-      .padStart(2, "0");
-  };
-  return `#${channel(0)}${channel(8)}${channel(4)}`;
 }

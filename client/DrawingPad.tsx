@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState } from "react";
 import { CANVAS_HEIGHT, CANVAS_WIDTH, MAX_DRAWING_POINTS, type Stroke } from "../shared/game";
+import type { Palette } from "../shared/palette";
 import { drawStrokes, fitCanvas } from "./canvas";
 
 /** Minimum distance between recorded points, in canvas units. */
 const MIN_STEP = 3;
 
 /**
- * A canvas to draw on with two pens. No eraser, no undo. Made for a
+ * A canvas to draw on with a few pens. No eraser, no undo. Made for a
  * PlayScreen: the canvas takes whatever room is left above the pens.
  */
 export function DrawingPad({
   colors,
   onSubmit,
 }: {
-  colors: [string, string];
+  colors: Palette;
   onSubmit: (strokes: Stroke[]) => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);

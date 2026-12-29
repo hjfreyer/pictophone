@@ -56,12 +56,12 @@ describe("lobby", () => {
     expect(() => act(game, "carol", { type: "join", name: "   " })).toThrow(GameError);
   });
 
-  it("gives each player two different pen colours", () => {
+  it("gives each player three different pen colours", () => {
     const game = act(newGame("a"), "a", { type: "join", name: "A" });
-    const [one, two] = game.players[0].colors;
-    expect(one).toMatch(/^#[0-9a-f]{6}$/);
-    expect(two).toMatch(/^#[0-9a-f]{6}$/);
-    expect(one).not.toEqual(two);
+    const colors = game.players[0].colors;
+    expect(colors).toHaveLength(3);
+    for (const color of colors) expect(color).toMatch(/^#[0-9a-f]{6}$/);
+    expect(new Set(colors).size).toBe(3);
   });
 
   it("only lets the admin start, with at least two players", () => {
@@ -298,12 +298,13 @@ describe("views", () => {
     let game = started("a", "b", "c");
     game = playRound(game);
     game = act(game, "a", { type: "drawing", strokes: strokesFor(game, "a") });
-    // Round 1: seat 1 ("b") has stack 0, whose only entry is a's caption.
-    expect(viewFor(game, "b")).toMatchObject({
+    // Round 1: seat 1 has stack 0, whose only entry is a's caption. Who sits
+    // there is up to the shuffle.
+    expect(viewFor(game, game.players[1].id)).toMatchObject({
       phase: "play",
       round: 1,
       task: { kind: "drawing", prompt: "A round 0" },
-      waitingOn: ["B", "C"],
+      waitingOn: [game.players[1].name, game.players[2].name],
     });
     expect(viewFor(game, "a")).toMatchObject({ phase: "play", task: null });
   });

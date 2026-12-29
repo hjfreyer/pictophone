@@ -2,6 +2,7 @@
 // after every change, containing only what that player is allowed to see.
 
 import { type Entry, type Game, type Stroke, MIN_PLAYERS, kindForRound, seatOf, stackFor } from "./game";
+import type { Palette } from "./palette";
 
 export type Task =
   /** Write a caption: the first phrase of a stack when prompt is null, else a description of the drawing. */
@@ -37,7 +38,7 @@ export type View =
       task: Task | null;
       /** Names of players who haven't submitted this round. */
       waitingOn: string[];
-      colors: [string, string];
+      colors: Palette;
     }
   /** Gameplay is over: each player looks over their own whole stack. */
   | {
